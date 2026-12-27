@@ -27,5 +27,5 @@
     "vite": "^7.1.2"
   },
   "license": "MIT",
-  "description": "Public demo of the Artificial Social Actor (ASA) negotiation prototype. Bring your own xAI API key; everything stays in the browser."
+  "description": "Public demo of the Artificial Social Actor (ASA) negotiation prototype."
 }

@@ -8,9 +8,9 @@
 
 > You tell an AI agent what you want from a negotiation, what you are willing to reveal and how to read the other side. It then negotiates for you against another agent, and you can read its reasoning after every turn.
 
-![ASA simulation page, set up for a used-laptop sale](docs/screenshot.png)
+![Two agents negotiating the used-laptop example in the demo](docs/screenshot.png)
 
-<sub>The simulation page with an example scenario filled in: shared context on top, the strategy guide on the left, your agent's four fields, the dialogue pane and the opponent type.</sub>
+<sub>The demo during a run of the example. Left: the context both agents read, and the opponent type. Middle: the dialogue, with the model's reasoning under my agent's message. Right: the four fields only my agent reads.</sub>
 
 ---
 
@@ -68,13 +68,13 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 ## How it works
 
 0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
-1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Replace all settings with the example** refills it; **Clear all settings** empties every field.
+1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field, and **Use the example** (**Replace with the example** once you have written something) fills it in again.
 2. **Write the dealmaking context**, the scenario both agents share.
-3. **Fill in "My Agent"** with the four fields above. The Strategy Guide in that column explains each field.
+3. **Fill in "My agent"** with the four fields above. An empty field says what to write in it.
 4. **Pick the opponent type.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
-5. **Click "Run".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** aborts mid-run.
-6. **Read the reasoning.** Each of your agent's messages carries the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
-7. **Try another round.** When a run finishes, the round is marked complete and a new round tab appears with the same settings and an empty dialogue, so you can change your strategy and run again. **Reset** clears the current round.
+5. **Press "Start the negotiation".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** ends the run early and **Continue** picks it up from the last message.
+6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
+7. **Try another round.** When a run ends or is stopped, a new round tab appears with the same settings and an empty dialogue, so you can change your strategy and run again. **Reset** clears the current round.
 
 | Setting | Value (same as the study) |
 |---|---|
@@ -127,11 +127,14 @@ npx gh-pages -d dist --dotfiles
 src/
   contexts/AppContext.jsx       guest profile and project state (localStorage)
   lib/db.js                     localStorage replacement for the study database
+  lib/example.js                the example scenario and the first messages of one run of it
   lib/i18n.jsx                  EN/KO switch and string helper
-  lib/settings.js               proxy endpoint
-  pages/HomePage.jsx            landing: the thesis, a figure and the way into the demo
+  lib/settings.js               proxy endpoint and limits
+  lib/stage.jsx                 the two characters: the scene and the small heads
+  pages/HomePage.jsx            landing: an example, the thesis and the way into the demo
   pages/StartPage.jsx           /demo: guest profile and the example project
-  pages/SimulationPage.jsx      negotiation interface, guide, prompts and model calls
+  pages/SimulationPage.jsx      negotiation interface, prompts and model calls
+  App.css                       all styles, starting with the colours of the two sides
 ```
 
 ## Citation
@@ -168,7 +171,7 @@ ASA(Artificial Social Actor)는 협상을 AI 에이전트에게 맡기는 연구
 
 - 실행: `npm install` 후 `npm run dev`.
 - 언어: 오른쪽 위 EN / KO 스위치로 화면과 모델 프롬프트 언어를 함께 바꿉니다. 기본값은 영어이고, KO는 연구 때 쓴 한국어 프롬프트 그대로입니다.
-- 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. '내 에이전트' 열의 전략 안내가 각 칸을 설명합니다.
+- 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. 칸을 비우면 무엇을 쓰는 칸인지 나옵니다.
 - API 키: 필요 없습니다. 모델 호출은 데모용 xAI 키를 가진 Firebase 함수(`functions/index.js`)를 거칩니다. 방문자마다 하루 호출 수가 정해져 있고, 협상 한 번은 20회입니다.
 - 모델, 온도, JSON 출력 형식은 연구 때와 같습니다 (`grok-4-0709`, 0.7).
 - 설정과 대화는 브라우저에만 저장됩니다. 프록시는 대화를 저장하지 않습니다.
