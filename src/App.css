@@ -782,6 +782,18 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .sim[data-phase='stopped'] .compose-row .button { flex: 1; padding-inline: .75rem; }
 }
 
+/* A phone this short has no room for both, so an open panel takes the dialogue's place until it is folded. */
+@media (max-width: 47.499rem) and (max-height: 44.999rem) {
+  .sim[data-phase='stopped']:has(.is-open) .log { flex: 0 0 0; padding: 0; visibility: hidden; } /* not display: none, to keep its scroll position */
+  .sim[data-phase='stopped']:has(.is-open) .round-tabs { display: none; }
+  .sim[data-phase='stopped'] .deal:has(.is-open),
+  .sim[data-phase='stopped'] .is-open { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .sim[data-phase='stopped'] .context.is-open { flex: 0 1 auto; } /* the opponent stays right under a short text */
+  .sim[data-phase='stopped'] .is-open .fold,
+  .sim[data-phase='stopped'] .is-open + .opponent { flex: none; }
+  .sim[data-phase='stopped'] .is-open .fold-body { flex: 1; min-height: 0; max-height: none; }
+}
+
 .start-page {
   display: grid;
   justify-items: center;
