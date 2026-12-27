@@ -141,6 +141,7 @@ const SimulationPage = () => {
     console.log('📊 대화 카운트 계산', { myASACount, counterpartCount, totalConversations: conversations.length })
     
     setTurnCount({ myASA: myASACount, counterpart: counterpartCount })
+    setMineOpen(conversations.length === 0)
   }, [projectId, getProject])
 
 
@@ -550,7 +551,7 @@ Append it only after the actual message, never in reasoning.`
 
   // With many rounds the row of tabs scrolls. Keep the open one in sight.
   useEffect(() => {
-    tabsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    tabsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [currentRound, rounds.length])
 
   if (!project) {
@@ -566,6 +567,7 @@ Append it only after the actual message, never in reasoning.`
   const conversations = getCurrentRoundConversations()
   const count = conversations.length
   const finished = isFinished(conversations)
+  const messages = `${count} ${count === 1 ? 'message' : 'messages'}`
   const phase = isRunning ? 'running' : count ? 'stopped' : 'empty'
 
   const settings = { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType }
@@ -743,8 +745,8 @@ Append it only after the actual message, never in reasoning.`
                 <>
                   <p className="tally">
                     {finished
-                      ? t(`Finished after ${count} messages`, `메시지 ${count}개로 끝났습니다`)
-                      : t(`Stopped after ${count} ${count === 1 ? 'message' : 'messages'}`, `메시지 ${count}개에서 멈췄습니다`)}
+                      ? t(`Finished after ${messages}`, `메시지 ${count}개로 끝났습니다`)
+                      : t(`Stopped after ${messages}`, `메시지 ${count}개에서 멈췄습니다`)}
                   </p>
                   <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Reset', '초기화')}</button>
                 </>
