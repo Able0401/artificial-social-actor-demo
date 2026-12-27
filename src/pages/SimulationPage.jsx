@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../contexts/AppContext'
-import { Check, ChevronDown, ChevronLeft, CircleAlert } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert, Plus } from 'lucide-react'
 import { TURN_ENDPOINT, TURN_TIMEOUT, MAX_FIELD } from '../lib/settings'
 import { EXAMPLE, exampleFields, localizeExample } from '../lib/example'
 import { LangToggle, useLang, tr } from '../lib/i18n'
@@ -475,8 +475,8 @@ Append it only after the actual message, never in reasoning.`
       const first = emptyFields[0].id
       setNotice('')
       setShowsEmpty(true)
-      if (first === 'context') setContextOpen(true)
-      else if (first !== 'cunning') setMineOpen(true)
+      if (first === 'context' || first === 'cunning') setContextOpen(true) // on phones the opponent is in there too
+      else setMineOpen(true)
       setTimeout(() => document.getElementById(first)?.focus(), 0) // after a folded panel has opened
       return
     }
@@ -495,7 +495,7 @@ Append it only after the actual message, never in reasoning.`
       실행중: isRunning
     })
     
-    if (confirm(lang === 'ko' ? `Round ${currentRound}의 모든 대화를 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.` : `Clear all dialogue in Round ${currentRound}? This cannot be undone.`)) {
+    if (confirm(t('Clear this dialogue? This cannot be undone.', '이 대화를 지울까요? 지운 대화는 되돌릴 수 없습니다.'))) {
       console.log('✅ 사용자 초기화 확인')
       
       // 현재 라운드만 초기화
@@ -514,7 +514,7 @@ Append it only after the actual message, never in reasoning.`
       setTurnCount(resetTurnCount)
       setNotice('')
       setMineOpen(true)
-      runButtonRef.current?.focus({ preventScroll: true }) // the Reset button is about to disappear
+      runButtonRef.current?.focus({ preventScroll: true }) // the button that was pressed is about to disappear
       
       // 즉시 프로젝트 업데이트 (비동기로 처리하지 않음)
       console.log('💾 프로젝트 초기화 저장')
@@ -570,6 +570,10 @@ Append it only after the actual message, never in reasoning.`
   const messages = `${count} ${count === 1 ? 'message' : 'messages'}`
   const phase = isRunning ? 'running' : count ? 'stopped' : 'empty'
 
+  // A finished or stopped round leaves an empty one behind it. Until that one is started, it is the new round.
+  const isNewRound = (round) =>
+    rounds.length > 1 && round === rounds.at(-1) && !round.conversations?.length && !(isRunning && round.id === currentRound)
+
   const settings = { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType }
   const example = exampleFields(lang)
   const isExample = Object.keys(settings).every((key) => settings[key] === example[key])
@@ -597,7 +601,7 @@ Append it only after the actual message, never in reasoning.`
             )}
           {!isBlank && (
             <button type="button" className="text-button" onClick={clearFields} disabled={isRunning}>
-              {t('Clear all settings', '모든 설정 비우기')}
+              {t('Clear all settings', '모든 칸 비우기')}
             </button>
           )}
         </div>
@@ -610,7 +614,7 @@ Append it only after the actual message, never in reasoning.`
             <section className={`context ${contextOpen ? 'is-open' : ''}`}>
               <button type="button" className="fold" aria-expanded={contextOpen} aria-controls="context-body" onClick={() => setContextOpen(!contextOpen)}>
                 <b>{t('Dealmaking Context', '협상 상황')}</b>
-                <span className="fold-peek" aria-hidden="true">{contextOpen ? '' : situation}</span>
+                <span>{t('Both agents read this', '두 에이전트가 모두 읽습니다')}</span>
                 <ChevronDown size={20} aria-hidden="true" />
               </button>
               <div id="context-body" className="fold-body">
@@ -641,7 +645,8 @@ Append it only after the actual message, never in reasoning.`
           <section className={`mine-panel ${mineOpen ? 'is-open' : ''}`}>
             <button type="button" className="fold" aria-expanded={mineOpen} aria-controls="mine-body" onClick={() => setMineOpen(!mineOpen)}>
               <Face who="mine" size={28} />
-              <b>{t("My agent's instructions", '내 에이전트에게 준 지시')}</b>
+              <b>{t('My instructions', '내가 준 지시')}</b>
+              <span>{t('Only my agent reads this', '내 에이전트만 읽습니다')}</span>
               <ChevronDown size={20} aria-hidden="true" />
             </button>
             <div id="mine-body" className="fold-body">
@@ -692,7 +697,9 @@ Append it only after the actual message, never in reasoning.`
             <div className="round-tabs" role="group" aria-label={t('Rounds', '라운드')} ref={tabsRef}>
               {rounds.map((round) => (
                 <button key={round.id} type="button" aria-pressed={currentRound === round.id} onClick={() => openRound(round)} disabled={isRunning}>
-                  Round {round.id}
+                  {isNewRound(round)
+                    ? <><Plus size={16} aria-hidden="true" />{t('New round', '새 라운드')}</>
+                    : `Round ${round.id}`}
                   {isFinished(round.conversations || []) && <Check size={16} aria-label={t('finished', '끝남')} />}
                 </button>
               ))}
@@ -736,10 +743,9 @@ Append it only after the actual message, never in reasoning.`
           </div>
 
           <div className="compose">
-            {isRunning && <div className="progress" style={{ transform: `scaleX(${currentTurnInfo.turn / currentTurnInfo.total})` }} />}
             <p className="sr-only" role="status">{isLoading ? `${currentTurnInfo.role} ${t('is responding...', '응답 생성 중...')}` : ''}</p>
             {problem && <p className="notice" role="alert"><CircleAlert size={18} aria-hidden="true" />{problem}</p>}
-            {!isRunning && <p id="sent-hint" className="sent-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글은 대화를 만들기 위해 xAI로 전송됩니다. 개인정보는 쓰지 마세요.')}</p>}
+            {!isRunning && <p id="sent-hint" className="sent-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글을 xAI로 보내 대화를 만듭니다. 개인정보는 쓰지 마세요.')}</p>}
             <div className="compose-row">
               {phase === 'stopped' && (
                 <>
@@ -748,14 +754,16 @@ Append it only after the actual message, never in reasoning.`
                       ? t(`Finished after ${messages}`, `${count}번째 메시지에서 끝났습니다`)
                       : t(`Stopped after ${messages}`, `${count}번째 메시지에서 멈췄습니다`)}
                   </p>
-                  <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Reset', '초기화')}</button>
+                  <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Clear dialogue', '대화 지우기')}</button>
                 </>
               )}
               {/* aria-disabled, not disabled: a disabled button drops keyboard focus. During a run it says how far the talk is. */}
               <button ref={runButtonRef} type="button" className="button run-button" onClick={handleRun} aria-disabled={isRunning}>
                 {isRunning
                   ? <><Face who={currentTurnInfo.who} size={26} />{t(`Message ${currentTurnInfo.turn} of up to ${currentTurnInfo.total}`, `${currentTurnInfo.turn}번째 메시지 (최대 ${currentTurnInfo.total}개)`)}</>
-                  : finished ? t(`Open Round ${rounds.at(-1).id}`, `Round ${rounds.at(-1).id} 열기`) : runLabel(count)}
+                  : !finished ? runLabel(count)
+                  : isNewRound(rounds.at(-1)) ? t('Open a new round', '새 라운드 열기')
+                  : t(`Open Round ${rounds.at(-1).id}`, `Round ${rounds.at(-1).id} 열기`)}
               </button>
               {isRunning && (
                 <button type="button" className="button quiet cancel-button" onClick={(e) => { if (e.detail < 2) handleCancel() }}>

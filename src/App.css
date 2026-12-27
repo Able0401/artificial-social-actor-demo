@@ -60,6 +60,7 @@ summary,
 .button {
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 a:active:not(.button),
@@ -210,6 +211,8 @@ p, dd { text-wrap: pretty; }
   font-size: .9375rem;
 }
 
+.home-bar span { white-space: nowrap; }
+
 /* Lines the letters up with the page edge, not the button around them. */
 .home-bar .lang-toggle { margin-right: -.75rem; }
 
@@ -258,29 +261,31 @@ p, dd { text-wrap: pretty; }
 
 .example {
   display: grid;
-  grid-template: 'title kept' auto 'said kept' 1fr / minmax(0, 1fr) minmax(0, 25rem);
+  grid-template: 'title kept' auto 'shared kept' auto 'said kept' 1fr / minmax(0, 1fr) minmax(0, 25rem);
   column-gap: 3.5rem;
   padding: 1.625rem 0 5rem;
 }
 
-.example h2 { grid-area: title; margin-bottom: .375rem; }
+.example h2 { grid-area: title; margin-bottom: .875rem; }
+.example h3 { font-size: 1.0625rem; font-weight: 600; }
+
+.shared { grid-area: shared; max-width: 40rem; margin-bottom: 1.625rem; }
+.shared p { margin-top: .125rem; font-size: 1.0625rem; }
 
 .kept {
   grid-area: kept;
   align-self: start;
-  margin-top: -1.25rem;
   padding: 1.25rem 1.5rem;
   border-radius: 12px;
   background: var(--mine-soft);
 }
 
-.kept h3 { margin-bottom: .875rem; color: var(--mine-ink); font-size: 1.0625rem; font-weight: 600; }
+.kept h3 { margin-bottom: .875rem; color: var(--mine-ink); }
 .kept dt { color: var(--mine-ink); font-size: .875rem; font-weight: 600; }
 .kept dd { margin-top: .125rem; font-size: 1.0625rem; }
 .kept dd + dt { margin-top: 1rem; }
 
 .said { grid-area: said; max-width: 40rem; }
-.said h3 { margin-bottom: .625rem; color: var(--ink-2); font-size: .9375rem; font-weight: 500; }
 .said .message + .message { margin-top: .875rem; }
 .said b { display: block; margin-bottom: .25rem; color: var(--theirs-ink); font-size: .90625rem; font-weight: 600; }
 .said .mine b { color: var(--mine-ink); text-align: right; }
@@ -339,7 +344,7 @@ p, dd { text-wrap: pretty; }
 .sim {
   display: flex;
   flex-direction: column;
-  height: max(100dvh, 30rem);
+  height: max(100dvh, 24rem); /* a phone on its side scrolls past the title bar, not past the dialogue */
 }
 
 /* Pulling down must not reload the page while the agents talk. */
@@ -380,10 +385,11 @@ p, dd { text-wrap: pretty; }
   white-space: nowrap;
 }
 
-.text-button:disabled { color: var(--ink-2); text-decoration: none; }
+/* The settings are locked while the agents talk. */
+.sim[data-phase='running'] .bar-settings { visibility: hidden; }
 
 @media (hover: hover) and (pointer: fine) {
-  .text-button:hover:enabled { text-decoration-thickness: 2px; }
+  .text-button:hover { text-decoration-thickness: 2px; }
 }
 
 .stage {
@@ -428,11 +434,7 @@ p, dd { text-wrap: pretty; }
 .panel-title.theirs { color: var(--theirs-ink); }
 .mine-panel .panel-title { color: var(--mine-ink); }
 
-.panel-hint {
-  margin-bottom: .5rem;
-  color: var(--ink-2);
-  font-size: .84375rem;
-}
+.panel-hint { margin-bottom: .625rem; font-size: .9375rem; }
 
 .opponent { margin-top: 1.5rem; }
 
@@ -459,6 +461,13 @@ p, dd { text-wrap: pretty; }
   box-shadow: inset 0 0 0 1.5px var(--theirs-ink);
   color: var(--theirs-ink);
   font-weight: 600;
+}
+
+/* Locked while the agents talk. */
+.segmented [aria-pressed='true']:disabled {
+  background: var(--plain);
+  box-shadow: inset 0 0 0 1.5px var(--field);
+  color: var(--ink-2);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -504,7 +513,6 @@ p, dd { text-wrap: pretty; }
 .mine-panel textarea { border-color: var(--mine-line); }
 textarea::placeholder { color: #66758a; opacity: 1; }
 
-/* Locked while the agents talk. */
 .growing textarea:disabled {
   border-color: var(--line);
   background: var(--plain);
@@ -572,8 +580,10 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   display: flex;
   flex-direction: column;
   gap: 1.125rem;
-  padding-block: 1.25rem;
+  padding-block: 0 1.25rem;
 }
+
+.log > :first-child { margin-top: 1.25rem; }
 
 .sim[data-phase='empty'] .log { gap: 0; }
 .log .message { flex: none; }
@@ -599,16 +609,21 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   align-self: stretch;
   border: 1.5px dashed var(--mine-line);
   border-radius: 12px;
-  color: var(--mine-ink);
   font-size: .875rem;
   line-height: 1.45;
 }
 
+/* Stays at the top while its text scrolls by, so the text is never taken for something said. */
 .why summary {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: baseline;
   gap: .5rem;
   padding: .625rem .8125rem;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--mine-ink);
   cursor: pointer;
   list-style: none;
 }
@@ -636,19 +651,9 @@ textarea::placeholder { color: #66758a; opacity: 1; }
 }
 
 .compose {
-  position: relative;
   padding-block: .75rem calc(.75rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: #fff;
-}
-
-.progress {
-  position: absolute;
-  inset: -1px 0 auto;
-  height: 2px;
-  background: var(--mine);
-  transform-origin: left;
-  transition: transform 300ms var(--ease-out);
 }
 
 .sent-hint { margin-bottom: .625rem; color: var(--ink-2); font-size: .875rem; }
@@ -693,14 +698,16 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .hero .scene { margin-inline: calc(-1 * var(--gutter)); }
   .example { display: block; padding: .875rem 0 2.5rem; }
   .example h2 { margin-bottom: .875rem; }
-  .kept { margin: 0 0 1.25rem; padding: 1.125rem; }
-  .kept dd, .said .bubble { font-size: 1rem; }
+  .shared { margin-bottom: 1.125rem; }
+  .kept { margin-bottom: 1.25rem; padding: 1.125rem; }
+  .shared p, .kept dd, .said .bubble { font-size: 1rem; }
   .home-fields { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 
   .bar { flex-wrap: wrap; min-height: 0; padding: .25rem .5rem 0 .25rem; }
   .bar h1 { margin-right: auto; }
   .bar-settings { order: 1; flex: 1 0 100%; justify-content: space-between; margin: .25rem -.5rem 0 -.25rem; padding: 0 .875rem; border-top: 1px solid var(--line); font-size: .875rem; }
 
+  .sim { height: max(100dvh, 30rem); }
   .stage, .sides, .talk { display: contents; }
   .deal { order: 1; }
   .round-tabs { order: 2; padding-inline: .875rem; }
@@ -713,11 +720,11 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .fold { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 2.75rem; padding: .375rem .875rem; font-size: .9375rem; text-align: left; }
   .fold b { font-weight: 600; white-space: nowrap; }
   .fold svg:last-child { margin-left: auto; transition: transform 160ms var(--ease-out); }
-  .fold-peek { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+  .fold span { flex: 1; min-width: 0; overflow: hidden; color: var(--ink); font-size: .875rem; text-overflow: ellipsis; white-space: nowrap; }
   .fold[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
   .fold-body { padding: 0 .875rem .875rem; }
   .fold-body .panel-title { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
-  .context:not(.is-open) .fold-body, .mine-panel:not(.is-open) .fold-body { display: none; }
+  .context:not(.is-open) .fold-body, .mine-panel:not(.is-open) .fold-body, .fold-body .panel-hint { display: none; }
 
   .context { border-bottom: 1px solid var(--line); }
   .mine-panel { border-top: 1px solid var(--line); background: var(--mine-soft); }
@@ -734,6 +741,10 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .sim[data-phase='empty'] .log { flex: none; padding: .75rem 0; }
   .sim[data-phase='empty'] .log .scene { width: 15.5rem; }
   .sim[data-phase='empty'] .compose { position: sticky; bottom: 0; margin-top: auto; }
+  /* After it, the dialogue gets the room. The opponent unfolds with the context. */
+  .sim:not([data-phase='empty']) .bar-settings,
+  .sim:not([data-phase='empty']) .context:not(.is-open) + .opponent,
+  .sim[data-phase='stopped']:not(:has(.is-open)) .sent-hint { display: none; }
   .sim:not([data-phase='empty']) .fold-body { max-height: 38dvh; overflow-y: auto; }
 
   .compose { padding: .625rem .875rem calc(.625rem + env(safe-area-inset-bottom)); }

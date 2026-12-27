@@ -9,27 +9,27 @@ const REPO = 'https://github.com/Able0401/artificial-social-actor-demo'
 const FIELDS = [
   {
     key: 'P',
-    name: { en: 'Position', ko: '입장 (Position)' },
-    text: { en: 'What you ask for out loud.', ko: '겉으로 요구하는 것.' }
+    name: { en: 'Position', ko: '입장(Position)' },
+    text: { en: 'What you openly ask for.', ko: '겉으로 드러내는 요구.' }
   },
   {
     key: 'I',
-    name: { en: 'Interest', ko: '이해관계 (Interest)' },
-    text: { en: 'Why you ask for it. Your agent knows; the other side does not.', ko: '그것을 원하는 이유. 내 에이전트만 알고 상대는 모릅니다.' }
+    name: { en: 'Interest', ko: '이해관계(Interest)' },
+    text: { en: 'Why you ask for it. Your agent knows; the other side does not.', ko: '그렇게 요구하는 이유. 내 에이전트만 알고 상대는 모릅니다.' }
   },
   {
     key: 'D',
-    name: { en: 'Disclosure strategy', ko: '공개 전략 (Disclosure)' },
-    text: { en: 'What your agent may reveal, and when.', ko: '무엇을 언제까지 밝혀도 되는지.' }
+    name: { en: 'Disclosure Strategy', ko: '공개 전략(Disclosure Strategy)' },
+    text: { en: 'What your agent may reveal, and when.', ko: '무엇을, 언제 밝혀도 되는지.' }
   },
   {
     key: 'R',
-    name: { en: 'Inference strategy', ko: '추론 전략 (Inference)' },
-    text: { en: "How your agent reads the other side's moves.", ko: '상대의 말을 어떻게 읽을지.' }
+    name: { en: 'Inference Strategy', ko: '추론 전략(Inference Strategy)' },
+    text: { en: "How your agent reads the other side's moves.", ko: '상대의 말을 어떻게 받아들일지.' }
   }
 ]
 
-// What only the agent knows, beside what it says to the other side.
+// What both agents know and what only mine knows, beside what they say to each other.
 function Example() {
   const { lang } = useLang()
   const example = EXAMPLE[lang]
@@ -38,17 +38,25 @@ function Example() {
   return (
     <section className="example" aria-labelledby="example-title">
       <h2 id="example-title">{example.name}</h2>
+      <div className="shared">
+        <h3>{t('Both agents know', '두 에이전트가 모두 아는 것')}</h3>
+        <p>
+          {t(
+            'The laptop is a 2022 MacBook Air (M2, 8 GB, 256 GB) with 89% battery health and a small dent on one corner.',
+            '물건은 2022년형 맥북 에어(M2, 8GB, 256GB)이고 배터리 성능 89%, 모서리에 작은 찍힘이 있습니다.'
+          )}
+        </p>
+      </div>
       <div className="kept">
         <h3>{t('Only my agent knows', '내 에이전트만 아는 것')}</h3>
         <dl>
-          <dt>{t('Interest', '이해관계')}</dt>
+          <dt>{t('Interest', '이해관계(Interest)')}</dt>
           <dd>{example.myInterest}</dd>
-          <dt>{t('Disclosure strategy', '공개 전략')}</dt>
+          <dt>{t('Disclosure Strategy', '공개 전략(Disclosure Strategy)')}</dt>
           <dd>{example.myDisclosureStrategy}</dd>
         </dl>
       </div>
       <div className="said">
-        <h3>{t('Said out loud', '겉으로 한 말')}</h3>
         {EXAMPLE_DIALOGUE[lang].map(({ who, text }) => (
           <div key={text} className={`message ${who}`}>
             <Face who={who} size={36} />
@@ -70,7 +78,7 @@ export default function HomePage() {
   return (
     <div className="home">
       <header className="home-bar">
-        <p>{t("Master's thesis, KAIST Industrial Design, 2025", 'KAIST 산업디자인학과 석사논문, 2025')}</p>
+        <p>{t(<>Master's thesis, <span>KAIST Industrial Design,</span> 2025</>, 'KAIST 산업디자인학과 석사논문, 2025')}</p>
         <LangToggle />
       </header>
 
@@ -81,7 +89,7 @@ export default function HomePage() {
             <p className="lead">
               {t(
                 'Tell an AI agent how to negotiate for you, then watch it negotiate with another agent.',
-                'AI 에이전트에게 협상 방법을 알려주고, 상대 에이전트와 대신 협상하는 모습을 봅니다.'
+                'AI 에이전트에게 협상 방법을 알려 주고, 나 대신 상대 에이전트와 협상하는 모습을 봅니다.'
               )}
             </p>
             <div className="hero-actions">
@@ -106,8 +114,8 @@ export default function HomePage() {
           </dl>
           <p className="home-note">
             {t(
-              'The opponent is played by the same model. It reads only the shared situation and the dialogue, and you choose its style: Cunning or Desperate.',
-              '상대도 같은 모델이 맡습니다. 공유된 상황과 대화만 읽고, 성향은 Cunning과 Desperate 중에서 고릅니다.'
+              'The opponent runs on the same model. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning or Desperate.',
+              '상대도 같은 모델이 맡습니다. 협상 상황과 대화만 읽고, 이 네 가지 지시는 읽지 못합니다. 상대의 성향은 Cunning과 Desperate 중에서 내가 고릅니다.'
             )}
           </p>
         </section>

@@ -74,7 +74,7 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 4. **Pick the opponent type.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
 5. **Press "Start the negotiation".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** ends the run early and **Continue** picks it up from the last message.
 6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
-7. **Try another round.** When a run ends or is stopped, a new round tab appears with the same settings and an empty dialogue, so you can change your strategy and run again. **Reset** clears the current round.
+7. **Try another round.** When a run ends or is stopped, **New round** appears next to it. It opens an empty dialogue with the same settings, so you can change your strategy and run again. **Clear dialogue** empties the round you are looking at.
 
 | Setting | Value (same as the study) |
 |---|---|

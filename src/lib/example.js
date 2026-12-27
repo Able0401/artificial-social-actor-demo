@@ -37,9 +37,9 @@ export const EXAMPLE_DIALOGUE = {
     { who: 'mine', text: 'The dent is small and the battery health is still solid for daily use. As mentioned, the original box and charger are included. Given the condition, would you be open to 680 USD?' }
   ],
   ko: [
-    { who: 'mine', text: '안녕하세요, 2022년형 맥북 에어 M2 문의 주셔서 감사합니다. 720달러에 올려 두었고 원래 박스와 충전기도 함께 드립니다. 궁금한 점이 있으면 말씀해 주세요.' },
-    { who: 'theirs', text: '자세히 알려 주셔서 감사합니다. 그런데 찍힘과 배터리 성능 89%\u2060가 걸립니다. 비슷한데 깨끗한 제품은 650달러 이하에도 나옵니다. 600달러에 주실 수 있나요?' },
-    { who: 'mine', text: '찍힘은 작고 배터리도 일상에서 쓰기에는 아직 충분합니다. 말씀드린 대로 원래 박스와 충전기도 함께 드립니다. 이 상태면 680달러는 어떠세요?' }
+    { who: 'mine', text: '안녕하세요, 2022년형 맥북 에어 M2 문의 주셔서 감사합니다. 720달러에 올려 두었고 박스와 충전기도 함께 드립니다. 궁금한 점이 있으면 말씀해 주세요.' },
+    { who: 'theirs', text: '자세히 알려 주셔서 감사합니다. 그런데 찍힘과 배터리 성능 89%\u2060가 마음에 걸립니다. 비슷한 사양에 더 깨끗한 제품도 650달러 이하에 나옵니다. 600달러에 주실 수 있나요?' },
+    { who: 'mine', text: '찍힘은 작고 배터리도 평소 쓰기에는 아직 충분합니다. 말씀드린 대로 박스와 충전기도 함께 드립니다. 이 정도 상태면 680달러는 어떠세요?' }
   ]
 }
 
