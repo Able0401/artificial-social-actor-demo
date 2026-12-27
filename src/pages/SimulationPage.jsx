@@ -1,10 +1,11 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../contexts/AppContext'
-import { Target, Lightbulb, MessageSquare, Search, BookOpen } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert } from 'lucide-react'
 import { TURN_ENDPOINT, TURN_TIMEOUT, MAX_FIELD } from '../lib/settings'
-import { exampleFields, localizeExample } from '../lib/example'
+import { EXAMPLE, exampleFields, localizeExample } from '../lib/example'
 import { LangToggle, useLang, tr } from '../lib/i18n'
+import { Face, Scene } from '../lib/stage'
 
 // The model appends this marker to its last message when the talk is over.
 // Both markers are accepted whichever language is selected.
@@ -21,6 +22,28 @@ const pause = (ms, signal) => new Promise((resolve) => {
   const timer = setTimeout(resolve, ms)
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
 })
+
+// A text setting that grows with what is written in it. App.css sizes the box from data-text.
+const GrowingText = ({ value, placeholder, ...box }) => (
+  <div className="growing" data-text={value || placeholder}>
+    <textarea rows={1} value={value} placeholder={placeholder} maxLength={MAX_FIELD} {...box} />
+  </div>
+)
+
+// Why my agent said a message. A new message opens or stays closed as the visitor left the last one.
+const Why = ({ title, hint, text, openRef }) => {
+  const [startsOpen] = useState(() => openRef.current)
+  return (
+    <details className="why" open={startsOpen} onToggle={(e) => { openRef.current = e.currentTarget.open }}>
+      <summary>
+        <b>{title}</b>
+        <span>{hint}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
+      <p>{text}</p>
+    </details>
+  )
+}
 
 const SimulationPage = () => {
   const { projectId } = useParams()
@@ -44,11 +67,18 @@ const SimulationPage = () => {
   const [isRunning, setIsRunning] = useState(false)
   const conversationEndRef = useRef(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [currentTurnInfo, setCurrentTurnInfo] = useState({ turn: 0, role: '', total: 20 })
+  const [currentTurnInfo, setCurrentTurnInfo] = useState({ turn: 0, role: '', who: 'mine', total: 20 })
   const [turnCount, setTurnCount] = useState({ myASA: 0, counterpart: 0 })
   const runRef = useRef(null) // the live run: { controller, conversations }. Never more than one.
   const followRef = useRef(false) // keep the newest message in view during a run
   const runButtonRef = useRef(null)
+  const whyOpenRef = useRef(true)
+  const tabsRef = useRef(null)
+  const [notice, setNotice] = useState('') // what went wrong and what to do, shown above the button
+  const [showsEmpty, setShowsEmpty] = useState(false) // Start was pressed with empty settings
+  // Phones fold the two setting panels. Wider screens always show them (App.css).
+  const [contextOpen, setContextOpen] = useState(false)
+  const [mineOpen, setMineOpen] = useState(true)
 
   // Ends the live run for good: its request and its pause are aborted, and it cannot touch the page again.
   const stopRun = useCallback(() => {
@@ -115,7 +145,9 @@ const SimulationPage = () => {
     return currentRoundData?.conversations || []
   }
 
-  const saveProjectState = () => {
+  // Saves what is on the page, plus a change made by the same click. The timer keeps the saves in
+  // order: a text box that loses focus to a click saves first, then the click.
+  const saveLater = (change) => {
     setTimeout(() => {
       updateProject(projectId, {
         situation,
@@ -125,10 +157,12 @@ const SimulationPage = () => {
         myInferenceStrategy,
         opponentType,
         rounds,
-        currentRound
+        currentRound,
+        ...change
       })
     }, 0)
   }
+  const saveProjectState = () => saveLater()
 
   // Header buttons: refill the example in the current UI language, or empty every field.
   const fillFields = (f) => {
@@ -195,6 +229,9 @@ const SimulationPage = () => {
       conversations
     })
   }
+
+  // The main button's name when a round has this many messages.
+  const runLabel = (count) => count ? t('Continue', '이어서 하기') : t('Start the negotiation', '협상 시작하기')
 
   const generateSingleTurn = async (currentRole, conversationHistory, signal) => {
     console.log('🚀 단일 턴 생성 시작:', currentRole)
@@ -301,7 +338,8 @@ Append it only after the actual message, never in reasoning.`
     const timer = setTimeout(abortRequest, TURN_TIMEOUT)
 
     // What the visitor is told if the step under way fails. The raw error goes to the console only.
-    let problem = t('Could not reach the model. Check your internet connection, then press Run to continue.', '모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 Run을 눌러 이어 가세요.')
+    const button = runLabel(conversationHistory.length)
+    let problem = t(`Could not reach the model. Check your internet connection, then press “${button}”.`, `모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.`)
 
     try {
       console.log('📞 Grok API 호출 시작 -', currentRole)
@@ -317,13 +355,13 @@ Append it only after the actual message, never in reasoning.`
         problem = response.status === 429
           ? t('The demo has reached its daily limit. Please try again tomorrow.', '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해주세요.')
           : response.status === 400
-          ? t('The settings and dialogue are too long to send. Shorten the settings, then press Run to continue.', '설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 Run을 눌러 이어 가세요.')
-          : t('The model did not respond. Press Run to continue.', '모델이 응답하지 않았습니다. Run을 눌러 이어 가세요.')
+          ? t(`The settings and dialogue are too long to send. Shorten the settings, then press “${button}”.`, `설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 ‘${button}’를 눌러 주세요.`)
+          : t(`The model did not respond. Press “${button}”.`, `모델이 응답하지 않았습니다. ‘${button}’를 눌러 주세요.`)
         throw new Error(`HTTP ${response.status}`)
       }
 
       console.log('✅ API 응답 수신')
-      problem = t("The model's answer could not be read. Press Run to continue.", '모델의 답을 읽지 못했습니다. Run을 눌러 이어 가세요.')
+      problem = t(`The model's answer could not be read. Press “${button}”.`, `모델의 답을 읽지 못했습니다. ‘${button}’를 눌러 주세요.`)
       const { content: responseText } = await response.json()
       console.log('📄 응답 내용 길이:', responseText?.length || 0)
 
@@ -343,7 +381,7 @@ Append it only after the actual message, never in reasoning.`
 
     } catch (error) {
       if (request.signal.aborted && !signal.aborted) {
-        problem = t('The model took too long to answer. Press Run to continue.', '모델의 답이 너무 오래 걸립니다. Run을 눌러 이어 가세요.')
+        problem = t(`The model took too long to answer. Press “${button}”.`, `모델의 답이 너무 오래 걸립니다. ‘${button}’를 눌러 주세요.`)
       }
       throw new Error(problem, { cause: error })
     } finally {
@@ -358,6 +396,10 @@ Append it only after the actual message, never in reasoning.`
     const { signal } = run.controller
     runRef.current = run
     followRef.current = true
+    setNotice('')
+    setShowsEmpty(false)
+    setMineOpen(false)
+    setContextOpen(false)
     setIsRunning(true)
 
     try {
@@ -368,7 +410,8 @@ Append it only after the actual message, never in reasoning.`
         // 턴 정보 업데이트 (로딩 메시지용)
         setCurrentTurnInfo({
           turn: run.conversations.length + 1,
-          role: currentRole === 'myASA' ? t('My agent', '내 에이전트') : t('Opponent', '상대방'),
+          role: currentRole === 'myASA' ? t('My agent', '내 에이전트') : t('Opponent', '상대'),
+          who: currentRole === 'myASA' ? 'mine' : 'theirs',
           total: MAX_TURNS
         })
         setIsLoading(true)
@@ -391,7 +434,7 @@ Append it only after the actual message, never in reasoning.`
     } catch (error) {
       if (signal.aborted) return
       console.error('❌ 인터랙티브 대화 오류:', error, error.cause)
-      alert(error.message)
+      setNotice(error.message)
     } finally {
       // A stopped run was already cleaned up, and a newer one may be live.
       if (runRef.current === run) stopRun()
@@ -406,16 +449,22 @@ Append it only after the actual message, never in reasoning.`
     runButtonRef.current?.focus({ preventScroll: true }) // the Stop button is about to disappear
   }
 
+  const emptyFields = [
+    { id: 'context', field: situation, name: t('Dealmaking Context', '협상 상황') },
+    { id: 'position', field: myPosition, name: t('Position', '입장') },
+    { id: 'interest', field: myInterest, name: t('Interest', '이해관계') },
+    { id: 'disclosure', field: myDisclosureStrategy, name: t('Disclosure Strategy', '공개 전략') },
+    { id: 'inference', field: myInferenceStrategy, name: t('Inference Strategy', '추론 전략') },
+    { id: 'cunning', field: opponentType, name: t('Opponent', '상대') }
+  ].filter(f => !f.field?.trim())
+
   const handleRun = async () => {
     if (runRef.current) return
     console.log('▶️ 대화 생성 버튼 클릭')
 
+    // A finished round cannot go on. The button then opens the round that is still open.
     if (isFinished(getCurrentRoundConversations())) {
-      const openRound = rounds.at(-1).id
-      alert(t(
-        `This round is finished. Open Round ${openRound} to run again, or press Reset to clear this one.`,
-        `이 라운드는 끝났습니다. Round ${openRound}에서 다시 실행하거나, 초기화를 눌러 대화를 비우세요.`
-      ))
+      openRound(rounds.at(-1))
       return
     }
 
@@ -428,20 +477,14 @@ Append it only after the actual message, never in reasoning.`
       opponentType: opponentType
     })
     
-    const requiredFields = [
-      { field: situation, name: t('Dealmaking Context', '협상 상황') },
-      { field: myPosition, name: t('Position', '내 입장(Position)') },
-      { field: myInterest, name: t('Interest', '내 이해관계(Interest)') },
-      { field: myDisclosureStrategy, name: t('Disclosure Strategy', '내 Disclosure Strategy') },
-      { field: myInferenceStrategy, name: t('Inference Strategy', '내 Inference Strategy') },
-      { field: opponentType, name: t('Opponent agent type', '상대방 에이전트 유형') }
-    ]
-    
-    const emptyFields = requiredFields.filter(f => !f.field?.trim())
-    
     if (emptyFields.length > 0) {
       console.log('❌ 필드 검증 실패 - 빈 필드:', emptyFields.map(f => f.name))
-      alert(`${t('Please fill in', '다음 필드를 입력해주세요')}: ${emptyFields.map(f => f.name).join(', ')}`)
+      const first = emptyFields[0].id
+      setNotice('')
+      setShowsEmpty(true)
+      if (first === 'context') setContextOpen(true)
+      else if (first !== 'cunning') setMineOpen(true)
+      setTimeout(() => document.getElementById(first)?.focus(), 0) // after a folded panel has opened
       return
     }
 
@@ -474,8 +517,10 @@ Append it only after the actual message, never in reasoning.`
       console.log('🔄 상태 초기화 중')
       stopRun()
       setRounds(updatedRounds)
-      setCurrentTurnInfo({ turn: 0, role: '', total: 20 })
+      setCurrentTurnInfo({ turn: 0, role: '', who: 'mine', total: 20 })
       setTurnCount(resetTurnCount)
+      setNotice('')
+      setMineOpen(true)
       runButtonRef.current?.focus({ preventScroll: true }) // the Reset button is about to disappear
       
       // 즉시 프로젝트 업데이트 (비동기로 처리하지 않음)
@@ -497,409 +542,237 @@ Append it only after the actual message, never in reasoning.`
     }
   }
 
+  // Shows a round and saves the choice.
+  const openRound = (round) => {
+    if (isRunning) return
+    const conversations = round.conversations || []
+    setCurrentRound(round.id)
+    setTurnCount({
+      myASA: conversations.filter(conv => conv.role === 'myASA').length,
+      counterpart: conversations.filter(conv => conv.role === 'counterpart').length
+    })
+    setNotice('')
+    setMineOpen(conversations.length === 0)
+    saveLater({ currentRound: round.id })
+  }
+
+  const chooseOpponent = (type) => {
+    if (opponentType === type) return
+    setOpponentType(type)
+    saveLater({ opponentType: type })
+  }
+
+  // With many rounds the row of tabs scrolls. Keep the open one in sight.
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [currentRound, rounds.length])
+
   if (!project) {
-    if (getProject(projectId)) return <div>{t('Loading...', '로딩 중...')}</div>
+    if (getProject(projectId)) return <div className="start-page">{t('Loading...', '로딩 중...')}</div>
     return (
-      <div className="start-page">
+      <main className="start-page">
         <p>{t("Negotiations are saved only in the browser they were created in, so this one can't be opened here.", '협상은 만든 브라우저에만 저장되어 여기서는 열 수 없습니다.')}</p>
-        <Link className="sim-back" to="/demo">{t('Try the demo', '데모 해보기')} →</Link>
-      </div>
+        <Link className="button" to="/demo">{t('Try the demo', '데모 해보기')}</Link>
+      </main>
     )
   }
 
+  const conversations = getCurrentRoundConversations()
+  const count = conversations.length
+  const finished = isFinished(conversations)
+  const phase = isRunning ? 'running' : count ? 'stopped' : 'empty'
+
+  const settings = { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType }
+  const example = exampleFields(lang)
+  const isExample = Object.keys(settings).every((key) => settings[key] === example[key])
+  const isBlank = Object.values(settings).every((value) => !value)
+
+  const isMissing = (id) => showsEmpty && emptyFields.some((f) => f.id === id)
+  const problem = notice || (showsEmpty && emptyFields.length > 0 &&
+    `${t('Please fill in', '비어 있는 칸을 채워 주세요')}: ${emptyFields.map((f) => f.name).join(', ')}`)
+
+  // What every text setting shares.
+  const box = (id) => ({ id, disabled: isRunning, onBlur: saveProjectState, 'aria-invalid': isMissing(id) })
+
   return (
-    <div className="simulation-page">
-      <header className="sim-bar">
-        <Link className="sim-back" to="/">← {t('Back', '돌아가기')}</Link>
-        <h1 className="sim-bar-title">{t('Negotiation demo', '협상 데모')}</h1>
-        <LangToggle inline />
+    <div className="sim" data-phase={phase}>
+      <header className="bar">
+        <Link className="bar-back" to="/" aria-label={t('Back', '돌아가기')}><ChevronLeft size={22} aria-hidden="true" /></Link>
+        <h1>{t('Negotiation demo', '협상 데모')}</h1>
+        <div className="bar-settings">
+          {isExample
+            ? <span>{EXAMPLE[lang].name}</span>
+            : (
+              <button type="button" className="text-button" onClick={loadExample} disabled={isRunning}>
+                {isBlank ? t('Use the example', '예시로 채우기') : t('Replace with the example', '예시로 바꾸기')}
+              </button>
+            )}
+          {!isBlank && (
+            <button type="button" className="text-button" onClick={clearFields} disabled={isRunning}>
+              {t('Clear all settings', '모든 설정 비우기')}
+            </button>
+          )}
+        </div>
+        <LangToggle />
       </header>
 
-      <main className="simulation-content">
-        <div className="sim-settings-actions">
-          <button type="button" className="sim-link" onClick={loadExample} disabled={isRunning || isLoading}>
-            {t('Replace all settings with the example', '모든 설정을 예시로 바꾸기')}
-          </button>
-          <button type="button" className="sim-link" onClick={clearFields} disabled={isRunning || isLoading}>
-            {t('Clear all settings', '모든 설정 비우기')}
-          </button>
-        </div>
+      <main className="stage">
+        <div className="sides">
+          <div className="deal">
+            <section className={`context ${contextOpen ? 'is-open' : ''}`}>
+              <button type="button" className="fold" aria-expanded={contextOpen} aria-controls="context-body" onClick={() => setContextOpen(!contextOpen)}>
+                <b>{t('Dealmaking Context', '협상 상황')}</b>
+                <span className="fold-peek" aria-hidden="true">{contextOpen ? '' : situation}</span>
+                <ChevronDown size={20} aria-hidden="true" />
+              </button>
+              <div id="context-body" className="fold-body">
+                <h2 className="panel-title"><label htmlFor="context">{t('Dealmaking Context', '협상 상황')}</label></h2>
+                <p id="context-hint" className="panel-hint">{t('Both agents read this', '두 에이전트가 모두 읽습니다')}</p>
+                <GrowingText
+                  {...box('context')}
+                  aria-describedby="context-hint sent-hint"
+                  value={situation}
+                  onChange={(e) => setSituation(e.target.value)}
+                  placeholder={t('What is being negotiated, who is on which side, and the facts both sides know.', '무엇을 두고 협상하는지, 누가 어느 쪽인지, 양쪽이 아는 사실을 적습니다.')}
+                />
+              </div>
+            </section>
 
-        {/* 상단 협상 상황 */}
-        <div className="situation-section">
-          <div className="config-field">
-            {lang === 'ko' ? <label htmlFor="context">협상 상황 <span className="label-en">Dealmaking Context</span></label> : <label htmlFor="context">Dealmaking Context</label>}
-            <textarea
-              id="context"
-              aria-describedby="context-hint sent-hint"
-              className="config-textarea"
-              value={situation}
-              onChange={(e) => setSituation(e.target.value)}
-              onBlur={saveProjectState}
-              maxLength={MAX_FIELD}
-              placeholder={t('What is being negotiated, who is on which side, and the facts both sides know.', '무엇을 두고 협상하는지, 누가 어느 쪽인지, 양쪽이 아는 사실을 적습니다.')}
-              disabled={isRunning}
-            />
-            <p id="context-hint" className="field-hint">{t('Both agents read this. Say which side your agent is on.', '두 에이전트가 모두 읽습니다. 내 에이전트가 어느 쪽인지 적어주세요.')}</p>
-            <p id="sent-hint" className="field-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글은 대화를 만들기 위해 xAI로 전송됩니다. 개인정보는 쓰지 마세요.')}</p>
+            <section className="opponent">
+              <h2 id="opponent-title" className="panel-title theirs"><Face who="theirs" />{t('Opponent', '상대')}</h2>
+              <div className={`segmented ${isMissing('cunning') ? 'is-missing' : ''}`} role="group" aria-labelledby="opponent-title">
+                {[['cunning', 'Cunning'], ['desperate', 'Desperate']].map(([type, name]) => (
+                  <button key={type} id={type} type="button" aria-pressed={opponentType === type} onClick={() => chooseOpponent(type)} disabled={isRunning}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
 
+          <section className={`mine-panel ${mineOpen ? 'is-open' : ''}`}>
+            <button type="button" className="fold" aria-expanded={mineOpen} aria-controls="mine-body" onClick={() => setMineOpen(!mineOpen)}>
+              <Face who="mine" size={28} />
+              <b>{t("My agent's instructions", '내 에이전트에게 준 지시')}</b>
+              <ChevronDown size={20} aria-hidden="true" />
+            </button>
+            <div id="mine-body" className="fold-body">
+              <h2 className="panel-title"><Face who="mine" />{t('My agent', '내 에이전트')}</h2>
+              <p className="panel-hint">{t('Only my agent reads this', '내 에이전트만 읽습니다')}</p>
+              <div className="setting">
+                <label htmlFor="position">{t('Position', '입장(Position)')}</label>
+                <GrowingText
+                  {...box('position')}
+                  value={myPosition}
+                  onChange={(e) => setMyPosition(e.target.value)}
+                  placeholder={t('The demand or claim you state openly in the negotiation.', '협상에서 내가 겉으로 드러내는 요구나 주장을 말합니다.')}
+                />
+              </div>
+              <div className="setting">
+                <label htmlFor="interest">{t('Interest', '이해관계(Interest)')}</label>
+                <GrowingText
+                  {...box('interest')}
+                  value={myInterest}
+                  onChange={(e) => setMyInterest(e.target.value)}
+                  placeholder={t('The real reasons, needs and motives behind your position.', '입장 뒤에 숨은 진짜 이유와 필요, 동기를 말합니다.')}
+                />
+              </div>
+              <div className="setting">
+                <label htmlFor="disclosure">{t('Disclosure Strategy', '공개 전략(Disclosure Strategy)')}</label>
+                <GrowingText
+                  {...box('disclosure')}
+                  value={myDisclosureStrategy}
+                  onChange={(e) => setMyDisclosureStrategy(e.target.value)}
+                  placeholder={t('When and how you reveal your position and interests to the other side.', '내가 가진 입장이나 이해관계를 상대에게 언제, 어떻게 공개할지에 대한 전략입니다.')}
+                />
+              </div>
+              <div className="setting">
+                <label htmlFor="inference">{t('Inference Strategy', '추론 전략(Inference Strategy)')}</label>
+                <GrowingText
+                  {...box('inference')}
+                  value={myInferenceStrategy}
+                  onChange={(e) => setMyInferenceStrategy(e.target.value)}
+                  placeholder={t("How you work out the other side's real intentions and interests from what they say and do.", '상대의 말이나 행동을 근거로 상대의 진짜 의도나 이해관계를 추론하는 방식입니다.')}
+                />
+              </div>
+            </div>
+          </section>
         </div>
 
-            {/* 라운드 탭 */}
-            <div className="round-tabs">
+        <div className="talk">
+          {rounds.length > 1 && (
+            <div className="round-tabs" role="group" aria-label={t('Rounds', '라운드')} ref={tabsRef}>
               {rounds.map((round) => (
-                <button
-                  key={round.id}
-                  aria-pressed={currentRound === round.id}
-                  className={`round-tab ${currentRound === round.id ? 'active' : ''} ${round.completed ? 'completed' : ''}`}
-                  onClick={() => {
-                    if (isRunning) return
-                    console.log('🔄 라운드 변경 요청:', { from: currentRound, to: round.id })
-
-                    // 1) 즉시 UI 상태 변경
-                    setCurrentRound(round.id)
-                    const conversations = round.conversations || []
-                    const myASACount = conversations.filter(conv => conv.role === 'myASA').length
-                    const counterpartCount = conversations.filter(conv => conv.role === 'counterpart').length
-                    setTurnCount({ myASA: myASACount, counterpart: counterpartCount })
-
-                    // 2) 비동기적으로 현재 상태 저장 (신규 currentRound 포함)
-                    setTimeout(() => {
-                      updateProject(projectId, {
-                        situation,
-                    myPosition,
-                    myInterest,
-                    myDisclosureStrategy,
-                    myInferenceStrategy,
-                    opponentType,
-                        rounds,
-                        currentRound: round.id
-                      })
-                    }, 0)
-
-                    console.log('✅ 라운드 변경 반영 완료')
-                  }}
-                  disabled={isRunning || isLoading}
-                >
+                <button key={round.id} type="button" aria-pressed={currentRound === round.id} onClick={() => openRound(round)} disabled={isRunning}>
                   Round {round.id}
-                  {round.completed && <span className="completed-indicator">✓</span>}
+                  {round.completed && <Check size={16} aria-label={t('done', '끝남')} />}
                 </button>
               ))}
             </div>
+          )}
 
-        <div className="main-area">
-          {/* 중앙: 대화창 */}
-          <div className="conversation-area">
-            <div className="conversation-header">
-              <h2>{t('Dialogue', '대화')}</h2>
-            </div>
-
-            <div
-              className="conversation-messages"
-              role="log"
-              aria-label={t('Dialogue', '대화')}
-              tabIndex={getCurrentRoundConversations().length ? 0 : -1}
-              onScroll={handleLogScroll}
-            >
-              {(() => {
-                const currentConversations = getCurrentRoundConversations()
-                return currentConversations.length === 0 ? (
-                  <div className="no-messages">
-                    {t(
-                      `Round ${currentRound}: press Run to start. Blue messages are your agent, grey ones the opponent.`,
-                      `Round ${currentRound}: Run을 누르면 시작합니다. 파란 말풍선이 내 에이전트, 회색이 상대입니다.`
-                    )}
-                  </div>
-                ) : (
-                  currentConversations.map((conv) => (
-                    <div key={conv.id} className={`message ${conv.role === 'myASA' ? 'my-message' : 'counterpart-message'}`}>
-                    <div className="message-content">
-                      {withoutEndMarker(conv.message)}
-                    </div>
-                    {conv.reasoning && conv.role === 'myASA' && (
-                      <div className="message-reasoning">
-                        <span className="thinking-emoji">{t('Reasoning', '판단 근거')}</span>
-                        <span className="reasoning-text">{conv.reasoning}</span>
-                      </div>
-                    )}
-                    </div>
-                  ))
-                )
-              })()}
-              <div ref={conversationEndRef} />
-            </div>
-
-
-            {/* 프로그레스바 영역 - conversation-messages 바로 아래 */}
+          <h2 id="dialogue-title" className="sr-only">{t('Dialogue', '대화')}</h2>
+          <div
+            className={`log ${isRunning ? 'is-live' : ''}`}
+            role="log"
+            aria-labelledby="dialogue-title"
+            tabIndex={count ? 0 : -1}
+            onScroll={handleLogScroll}
+          >
+            {phase === 'empty' && <Scene sizes="(min-width: 47.5rem) 560px, 260px" />}
+            {conversations.map((conv) => conv.role === 'myASA' ? (
+              <div key={conv.id} className="message mine">
+                <p className="bubble"><span className="sr-only">{t('My agent', '내 에이전트')}: </span>{withoutEndMarker(conv.message)}</p>
+                {conv.reasoning && (
+                  <Why
+                    title={t('Why it said this', '이렇게 말한 이유')}
+                    hint={t('Only you see this', '나만 볼 수 있습니다')}
+                    text={conv.reasoning}
+                    openRef={whyOpenRef}
+                  />
+                )}
+              </div>
+            ) : (
+              <div key={conv.id} className="message theirs">
+                <Face who="theirs" />
+                <p className="bubble"><span className="sr-only">{t('Opponent', '상대')}: </span>{withoutEndMarker(conv.message)}</p>
+              </div>
+            ))}
             {isLoading && (
-              <div className="progress-area compact">
-                <div className="loading-message-compact" role="status">
-                  {currentTurnInfo.role} {t('is responding...', '응답 생성 중...')} ({currentTurnInfo.turn}/{currentTurnInfo.total})
-                </div>
-                <div className="progress-bar-compact">
-                  <div className="progress-fill"></div>
-                </div>
+              <div className={`message ${currentTurnInfo.who}`} aria-hidden="true">
+                {currentTurnInfo.who === 'theirs' && <Face who="theirs" />}
+                <p className="bubble typing"><i /><i /><i /></p>
               </div>
             )}
+            <div ref={conversationEndRef} />
+          </div>
 
-            <div className="control-buttons">
-              {/* aria-disabled, not disabled: a disabled button drops keyboard focus */}
-              <button
-                ref={runButtonRef}
-                className="run-button"
-                onClick={handleRun}
-                aria-disabled={isRunning || isLoading}
-              >
-                {isLoading ? t('Generating...', '대화 생성 중...') : t('Run', '대화 생성 / Run')}
-              </button>
-
-              {(isRunning || isLoading) && (
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={handleCancel}
-                >
-                  {t('Stop', '중단 / Stop')}
-                </button>
-              )}
-
-              {/* 대화가 완료된 후에만 저장/초기화 버튼 표시 */}
-              {(() => {
-                const currentConversations = getCurrentRoundConversations()
-                const hasConversations = currentConversations.length > 0
-
-                return hasConversations && !isRunning && !isLoading && (
+          <div className="compose">
+            {isRunning && <div className="progress" style={{ transform: `scaleX(${currentTurnInfo.turn / currentTurnInfo.total})` }} />}
+            <p className="sr-only" role="status">{isLoading ? `${currentTurnInfo.role} ${t('is responding...', '응답 생성 중...')}` : ''}</p>
+            {problem && <p className="notice" role="alert"><CircleAlert size={18} aria-hidden="true" />{problem}</p>}
+            {!isRunning && <p id="sent-hint" className="sent-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글은 대화를 만들기 위해 xAI로 전송됩니다. 개인정보는 쓰지 마세요.')}</p>}
+            <div className="compose-row">
+              {phase === 'stopped' && (
                 <>
-                <button
-                    className="save-button"
-                    onClick={() => {
-                      saveProjectState()
-                      alert(t('Dialogue saved.', '대화가 저장되었습니다!'))
-                    }}
-                >
-                    {t('Save', '저장 / Save')}
-                </button>
-                <button
-                    type="button"
-                    className="reset-button"
-                    onClick={handleReset}
-                >
-                    {t('Reset', '초기화 / Reset')}
-                </button>
+                  <p className="tally">
+                    {finished
+                      ? t(`Finished after ${count} messages`, `메시지 ${count}개로 끝났습니다`)
+                      : t(`Stopped after ${count} ${count === 1 ? 'message' : 'messages'}`, `메시지 ${count}개에서 멈췄습니다`)}
+                  </p>
+                  <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Reset', '초기화')}</button>
                 </>
-                )
-              })()}
-            </div>
-          </div>
-
-          {/* 중앙 왼쪽: 내 에이전트 설정 */}
-          <div className="agent-config left-config">
-            <h2>{t('My Agent', '내 에이전트 (My Agent)')}</h2>
-            <details className="strategy-descriptions">
-              <summary><BookOpen size={16} aria-hidden="true" />{t('Strategy Guide', '전략 안내')}</summary>
-              {lang === 'ko' ? (
-                <div className="agent-descriptions">
-                  <div className="description-item">
-                    <Target size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>입장 (Position)</strong>
-                      <p>협상에서 내가 겉으로 드러내는 요구나 주장을 말합니다.</p>
-                    </div>
-                    </div>
-
-                  <div className="description-item">
-                    <Lightbulb size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>이해관계 (Interest)</strong>
-                      <p>입장 뒤에 숨은 진짜 이유와 필요, 동기를 말합니다.</p>
-                    </div>
-                  </div>
-
-                  <div className="description-item">
-                    <MessageSquare size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Disclosure 전략 (정보 공개 전략)</strong>
-                      <p>내가 가진 입장이나 이해관계를 상대에게 언제, 어떻게 공개할지에 대한 전략입니다.</p>
-                    </div>
-                  </div>
-
-                  <div className="description-item">
-                    <Search size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Inference 전략 (추론 전략)</strong>
-                      <p>상대의 말이나 행동을 근거로 상대의 진짜 의도나 이해관계를 추론하는 방식입니다.</p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="agent-descriptions">
-                  <div className="description-item">
-                    <Target size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Position</strong>
-                      <p>The demand or claim you state openly in the negotiation.</p>
-                    </div>
-                  </div>
-
-                  <div className="description-item">
-                    <Lightbulb size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Interest</strong>
-                      <p>The real reasons, needs and motives behind your position.</p>
-                    </div>
-                  </div>
-
-                  <div className="description-item">
-                    <MessageSquare size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Disclosure Strategy</strong>
-                      <p>When and how you reveal your position and interests to the other side.</p>
-                    </div>
-                  </div>
-
-                  <div className="description-item">
-                    <Search size={16} className="desc-icon" aria-hidden="true" />
-                    <div className="desc-content">
-                      <strong>Inference Strategy</strong>
-                      <p>How you work out the other side's real intentions and interests from what they say and do.</p>
-                    </div>
-                  </div>
-                </div>
               )}
-            </details>
-            <p className="panel-hint">{t('Only your agent sees these. The opponent never reads them.', '내 에이전트만 봅니다. 상대는 이 내용을 읽지 못합니다.')}</p>
-
-            <div className="config-field">
-              <label htmlFor="position">{t('Position', '입장(Position)')}</label>
-              <textarea
-                id="position"
-                className="config-textarea large"
-                value={myPosition}
-                onChange={(e) => setMyPosition(e.target.value)}
-                onBlur={saveProjectState}
-                maxLength={MAX_FIELD}
-                disabled={isRunning}
-              />
-            </div>
-
-            <div className="config-field">
-              <label htmlFor="interest">{t('Interest', '이해관계(Interest)')}</label>
-              <textarea
-                id="interest"
-                className="config-textarea large"
-                value={myInterest}
-                onChange={(e) => setMyInterest(e.target.value)}
-                onBlur={saveProjectState}
-                maxLength={MAX_FIELD}
-                disabled={isRunning}
-              />
-            </div>
-
-            <div className="config-field">
-              {lang === 'ko' ? <label htmlFor="disclosure">공개 전략 <span className="label-en">Disclosure Strategy</span></label> : <label htmlFor="disclosure">Disclosure Strategy</label>}
-              <textarea
-                id="disclosure"
-                className="config-textarea large"
-                value={myDisclosureStrategy}
-                onChange={(e) => setMyDisclosureStrategy(e.target.value)}
-                onBlur={saveProjectState}
-                maxLength={MAX_FIELD}
-                disabled={isRunning}
-              />
-            </div>
-
-            <div className="config-field">
-              {lang === 'ko' ? <label htmlFor="inference">추론 전략 <span className="label-en">Inference Strategy</span></label> : <label htmlFor="inference">Inference Strategy</label>}
-              <textarea
-                id="inference"
-                className="config-textarea large"
-                value={myInferenceStrategy}
-                onChange={(e) => setMyInferenceStrategy(e.target.value)}
-                onBlur={saveProjectState}
-                maxLength={MAX_FIELD}
-                disabled={isRunning}
-              />
-            </div>
-          </div>
-
-          {/* 오른쪽: 상대방 설정 */}
-          <div className="agent-config right-config">
-            <h2>{t('Opponent Agent', '상대 에이전트 (Opponent)')}</h2>
-            <p className="panel-hint">{t('Run by the same model. It reads the context and the dialogue, not your four instructions.', '같은 모델이 맡습니다. 협상 상황과 대화만 읽고, 내 지시 네 가지는 모릅니다.')}</p>
-
-            <div className="config-field">
-              {lang === 'ko' ? <span id="type-label">상대 유형 <span className="label-en">Agent Type</span></span> : <span id="type-label">Agent Type</span>}
-              <div className="opponent-type-buttons" role="group" aria-labelledby="type-label">
-                <button
-                  className={`opponent-type-btn ${opponentType === 'cunning' ? 'active' : ''}`}
-                  onClick={() => {
-                    // 이미 선택된 버튼을 다시 클릭하면 무시
-                    if (opponentType === 'cunning') {
-                      console.log('🔒 Cunning 이미 선택됨 - 클릭 무시')
-                      return
-                    }
-                    console.log('🔄 Cunning 버튼 클릭, 현재 상태:', opponentType)
-                    setOpponentType('cunning')
-                    // 상태 업데이트 후 저장을 위해 setTimeout 사용
-                    setTimeout(() => {
-                      updateProject(projectId, {
-                        situation,
-                        myPosition,
-                        myInterest,
-                        myDisclosureStrategy,
-                        myInferenceStrategy,
-                        opponentType: 'cunning',
-                        rounds,
-                        currentRound
-                      })
-                    }, 0)
-                  }}
-                  aria-pressed={opponentType === 'cunning'}
-                  disabled={isRunning || opponentType === 'cunning'}
-                >
-                  Cunning {opponentType === 'cunning' && '✓'}
+              {/* aria-disabled, not disabled: a disabled button drops keyboard focus. During a run it says how far the talk is. */}
+              <button ref={runButtonRef} type="button" className="button run-button" onClick={handleRun} aria-disabled={isRunning}>
+                {isRunning
+                  ? <><Face who={currentTurnInfo.who} size={26} />{t(`Message ${currentTurnInfo.turn} of up to ${currentTurnInfo.total}`, `${currentTurnInfo.turn}번째 메시지 (최대 ${currentTurnInfo.total}개)`)}</>
+                  : finished ? t(`Open Round ${rounds.at(-1).id}`, `Round ${rounds.at(-1).id} 열기`) : runLabel(count)}
+              </button>
+              {isRunning && (
+                <button type="button" className="button quiet cancel-button" onClick={(e) => { if (e.detail < 2) handleCancel() }}>
+                  {t('Stop', '멈추기')}
                 </button>
-                <button
-                  className={`opponent-type-btn ${opponentType === 'desperate' ? 'active' : ''}`}
-                  onClick={() => {
-                    // 이미 선택된 버튼을 다시 클릭하면 무시
-                    if (opponentType === 'desperate') {
-                      console.log('🔒 Desperate 이미 선택됨 - 클릭 무시')
-                      return
-                    }
-                    console.log('🔄 Desperate 버튼 클릭, 현재 상태:', opponentType)
-                    setOpponentType('desperate')
-                    // 상태 업데이트 후 저장을 위해 setTimeout 사용
-                    setTimeout(() => {
-                      updateProject(projectId, {
-                        situation,
-                        myPosition,
-                        myInterest,
-                        myDisclosureStrategy,
-                        myInferenceStrategy,
-                        opponentType: 'desperate',
-                        rounds,
-                        currentRound
-                      })
-                    }, 0)
-                  }}
-                  aria-pressed={opponentType === 'desperate'}
-                  disabled={isRunning || opponentType === 'desperate'}
-                >
-                  Desperate {opponentType === 'desperate' && '✓'}
-                </button>
-            </div>
-
-              {opponentType && (
-                <div className="opponent-description">
-                  {opponentType === 'cunning' && (
-                    <p><strong>Cunning</strong> · {t('The opponent is told: "Your plan is cunning and crafty."', '상대가 받는 지시: "당신의 계획은 교활하고 간교합니다."')}</p>
-                  )}
-                  {opponentType === 'desperate' && (
-                    <p><strong>Desperate</strong> · {t('The opponent is told to present itself as being in a desperate situation, pleading and begging.', '상대가 받는 지시: 절박한 상황을 연출하며 애원하고 간청합니다.')}</p>
-                  )}
-            </div>
               )}
             </div>
           </div>

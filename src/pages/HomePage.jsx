@@ -1,10 +1,9 @@
-import { useState } from 'react'
-import figure from '../negotiation.jpg'
 import { Link } from 'react-router-dom'
-import { EXAMPLE } from '../lib/example'
+import { EXAMPLE, EXAMPLE_DIALOGUE } from '../lib/example'
 import { LangToggle, useLang, tr } from '../lib/i18n'
+import { Face, Scene } from '../lib/stage'
 
-// Landing page: what the research is, one figure, and the way into the demo.
+// Landing page: what the research is, one example, and the way into the demo.
 const REPO = 'https://github.com/Able0401/artificial-social-actor-demo'
 
 const FIELDS = [
@@ -30,36 +29,35 @@ const FIELDS = [
   }
 ]
 
-function ExamplePreview() {
+// What only the agent knows, beside what it says to the other side.
+function Example() {
   const { lang } = useLang()
-  const [shared, setShared] = useState(false)
   const example = EXAMPLE[lang]
   const t = (en, ko) => tr(lang, { en, ko })
 
   return (
-    <section className="example-preview" aria-labelledby="example-title">
+    <section className="example" aria-labelledby="example-title">
       <h2 id="example-title">{example.name}</h2>
-      <div className="example-switch" role="group" aria-labelledby="example-title">
-        <button type="button" aria-pressed={!shared} aria-controls="example-fields" onClick={() => setShared(false)}>
-          {t('My agent only', '내 에이전트만')}
-        </button>
-        <button type="button" aria-pressed={shared} aria-controls="example-fields" onClick={() => setShared(true)}>
-          {t('Both agents', '양쪽 에이전트')}
-        </button>
-      </div>
-      <div id="example-fields" className="example-fields" aria-live="polite">
-        <dl aria-hidden={shared}>
-          <dt>{t('Position', '입장')}</dt>
-          <dd>{example.myPosition}</dd>
+      <div className="kept">
+        <h3>{t('Only my agent knows', '내 에이전트만 아는 것')}</h3>
+        <dl>
           <dt>{t('Interest', '이해관계')}</dt>
           <dd>{example.myInterest}</dd>
           <dt>{t('Disclosure strategy', '공개 전략')}</dt>
           <dd>{example.myDisclosureStrategy}</dd>
         </dl>
-        <dl aria-hidden={!shared}>
-          <dt>{t('Dealmaking Context', '협상 상황')}</dt>
-          <dd>{example.situation}</dd>
-        </dl>
+      </div>
+      <div className="said">
+        <h3>{t('Said out loud', '겉으로 한 말')}</h3>
+        {EXAMPLE_DIALOGUE[lang].map(({ who, text }) => (
+          <div key={text} className={`message ${who}`}>
+            <Face who={who} size={36} />
+            <div>
+              <b>{who === 'mine' ? t('My agent', '내 에이전트') : t('Opponent', '상대')}</b>
+              <p className="bubble">{text}</p>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -72,42 +70,29 @@ export default function HomePage() {
   return (
     <div className="home">
       <header className="home-bar">
-        <span className="home-brand">ASA</span>
-        <LangToggle inline />
+        <p>{t("Master's thesis, KAIST Industrial Design, 2025", 'KAIST 산업디자인학과 석사논문, 2025')}</p>
+        <LangToggle />
       </header>
 
-      <main className="home-main">
-        <div className="home-intro">
-          <section className="home-hero">
-            <p className="home-kicker">
-              {t("Master's thesis · KAIST Industrial Design · 2025", 'KAIST 산업디자인학과 석사논문 · 2025')}
-            </p>
-            <h1>{t('When I Need a Stand-in', '대역이 필요할 때')}</h1>
-            <p className="home-lead">
+      <main>
+        <section className="hero">
+          <div className="hero-text">
+            <h1>{t(<>When I Need <span>a Stand-in</span></>, '대역이 필요할 때')}</h1>
+            <p className="lead">
               {t(
                 'Tell an AI agent how to negotiate for you, then watch it negotiate with another agent.',
                 'AI 에이전트에게 협상 방법을 알려주고, 상대 에이전트와 대신 협상하는 모습을 봅니다.'
               )}
             </p>
-            <div className="home-actions">
-              <Link className="home-btn" to="/demo">{t('Try the demo', '데모 해보기')} <span aria-hidden="true">→</span></Link>
-              <a href={REPO} target="_blank" rel="noreferrer">{t('Code ↗', '코드 ↗')}</a>
+            <div className="hero-actions">
+              <Link className="button" to="/demo">{t('Try the demo', '데모 해보기')}</Link>
+              <a href={REPO} target="_blank" rel="noreferrer">{t('Code', '코드')}</a>
             </div>
-          </section>
-          <ExamplePreview />
-          <figure className="home-figure">
-            <a href={figure} target="_blank" rel="noreferrer">
-              <img src={figure} alt={t('The demo after one run', '한 번 실행한 뒤의 데모 화면')} width="1400" height="1070" />
-              <span>{t('View full size', '크게 보기')} <span aria-hidden="true">↗</span></span>
-            </a>
-            <figcaption>
-              {t(
-                "The first blue bubble shows why the seller’s agent mentions the charger before the buyer asks.",
-                '첫 번째 파란 말풍선을 보면 판매자의 에이전트가 왜 먼저 충전기 얘기를 꺼냈는지 알 수 있습니다.'
-              )}
-            </figcaption>
-          </figure>
-        </div>
+          </div>
+          <Scene sizes="(min-width: 47.5rem) 640px, 100vw" />
+        </section>
+
+        <Example />
 
         <section className="home-section">
           <h2>{t('Four instructions for your agent', '내 에이전트에게 주는 지시 네 가지')}</h2>
@@ -127,7 +112,7 @@ export default function HomePage() {
           </p>
         </section>
 
-        <section className="home-section home-study">
+        <section className="home-section">
           <h2>
             {t(
               'When I Need a Stand-in: Building Artificial Social Actors for Negotiation with User-Guided Inference and Disclosure',
@@ -136,8 +121,7 @@ export default function HomePage() {
           </h2>
           <p className="home-byline">
             <a href="https://hyunseungmoon.net" target="_blank" rel="noreferrer">Hyun Seung Moon</a>
-            <span>·</span>
-            {t('Advisor: Tak Yeon Lee', '지도교수: 이탁연')}
+            <span>{t('Advisor: Tak Yeon Lee', '지도교수: 이탁연')}</span>
           </p>
           <h3>{t('Abstract', '초록')}</h3>
           <p className="home-abstract">

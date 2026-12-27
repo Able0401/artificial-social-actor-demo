@@ -38,27 +38,16 @@ export const useLang = () => useContext(LangContext)
 // Pick the string for the current language: tr(lang, { en: '...', ko: '...' }).
 export const tr = (lang, strings) => strings[lang] ?? strings.en
 
-// Two-option switch. Pages place it in their own header (inline).
-export const LangToggle = ({ inline = false }) => {
+// Two-option switch. Pages place it in their own header.
+export const LangToggle = () => {
   const { lang, setLang } = useLang()
   return (
-    <div className={`lang-toggle${inline ? ' inline' : ''}`} role="group" aria-label="Language">
-      <button
-        type="button"
-        className={lang === 'en' ? 'active' : ''}
-        aria-pressed={lang === 'en'}
-        onClick={() => setLang('en')}
-      >
-        EN
-      </button>
-      <button
-        type="button"
-        className={lang === 'ko' ? 'active' : ''}
-        aria-pressed={lang === 'ko'}
-        onClick={() => setLang('ko')}
-      >
-        KO
-      </button>
+    <div className="lang-toggle" role="group" aria-label="Language">
+      {LANGS.map((each) => (
+        <button key={each} type="button" aria-pressed={lang === each} onClick={() => setLang(each)}>
+          {each.toUpperCase()}
+        </button>
+      ))}
     </div>
   )
 }

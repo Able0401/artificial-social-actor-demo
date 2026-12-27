@@ -28,6 +28,21 @@ export const EXAMPLE = {
   }
 }
 
+// The first messages of one real run on the English example, shown on the landing page.
+// The Korean version is a translation of that run.
+export const EXAMPLE_DIALOGUE = {
+  en: [
+    { who: 'mine', text: "Hi, thanks for reaching out about the 2022 MacBook Air M2. It's listed at 720 USD and includes the original box and charger. Let me know if you have any questions." },
+    { who: 'theirs', text: 'Thanks for the details. The dent and 89% battery health are concerns though—similar clean units go for 650 or less. Would you take 600 USD?' },
+    { who: 'mine', text: 'The dent is small and the battery health is still solid for daily use. As mentioned, the original box and charger are included. Given the condition, would you be open to 680 USD?' }
+  ],
+  ko: [
+    { who: 'mine', text: '안녕하세요, 2022년형 맥북 에어 M2 문의 주셔서 감사합니다. 720달러에 올려 두었고 원래 박스와 충전기도 함께 드립니다. 궁금한 점이 있으면 말씀해 주세요.' },
+    { who: 'theirs', text: '자세히 알려 주셔서 감사합니다. 그런데 찍힘과 배터리 성능 89%가 걸립니다. 비슷한데 깨끗한 제품은 650달러 이하에도 나옵니다. 600달러에 주실 수 있나요?' },
+    { who: 'mine', text: '찍힘은 작고 배터리도 일상에서 쓰기에는 아직 충분합니다. 말씀드린 대로 원래 박스와 충전기도 함께 드립니다. 이 상태면 680달러는 어떠세요?' }
+  ]
+}
+
 export const exampleFields = (lang) => {
   const { name: _name, ...fields } = EXAMPLE[lang] || EXAMPLE.en
   return fields
