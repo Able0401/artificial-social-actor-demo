@@ -4,6 +4,7 @@ import { useApp } from '../contexts/AppContext'
 import { Check, ChevronDown, ChevronLeft, CircleAlert, Plus } from 'lucide-react'
 import { TURN_ENDPOINT, TURN_TIMEOUT, MAX_FIELD } from '../lib/settings'
 import { EXAMPLE, exampleFields, localizeExample } from '../lib/example'
+import { FIELDS } from '../lib/fields'
 import { LangToggle, useLang, tr } from '../lib/i18n'
 import { Face, Scene } from '../lib/stage'
 
@@ -25,12 +26,12 @@ const pause = (ms, signal) => new Promise((resolve) => {
 
 // What stopped a run and what to do about it. `button` is what the main button says.
 const PROBLEMS = {
-  offline: (button) => ({ en: `Could not reach the model. Check your internet connection, then press “${button}”.`, ko: `모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.` }),
+  offline: (button) => ({ en: `Could not reach the model. Check your internet connection, then press “${button}”.`, ko: `AI에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.` }),
   limit: () => ({ en: 'The demo has reached its daily limit. Please try again tomorrow.', ko: '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해 주세요.' }),
-  long: (button) => ({ en: `The settings and dialogue are too long to send. Shorten the settings, then press “${button}”.`, ko: `설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 ‘${button}’를 눌러 주세요.` }),
-  silent: (button) => ({ en: `The model did not respond. Press “${button}”.`, ko: `모델이 응답하지 않았습니다. ‘${button}’를 눌러 주세요.` }),
-  unreadable: (button) => ({ en: `The model's answer could not be read. Press “${button}”.`, ko: `모델의 답을 읽지 못했습니다. ‘${button}’를 눌러 주세요.` }),
-  slow: (button) => ({ en: `The model took too long to answer. Press “${button}”.`, ko: `모델의 답이 너무 오래 걸립니다. ‘${button}’를 눌러 주세요.` })
+  long: (button) => ({ en: `Your text and the dialogue are too long to send. Shorten your text, then press “${button}”.`, ko: `쓴 글과 대화가 너무 길어 보내지 못했습니다. 글을 줄인 뒤 ‘${button}’를 눌러 주세요.` }),
+  silent: (button) => ({ en: `The model did not respond. Press “${button}”.`, ko: `AI가 응답하지 않았습니다. ‘${button}’를 눌러 주세요.` }),
+  unreadable: (button) => ({ en: `The model's answer could not be read. Press “${button}”.`, ko: `AI의 답을 제대로 받지 못했습니다. ‘${button}’를 눌러 주세요.` }),
+  slow: (button) => ({ en: `The model took too long to answer. Press “${button}”.`, ko: `AI가 답하는 데 너무 오래 걸려 멈췄습니다. ‘${button}’를 눌러 주세요.` })
 }
 
 // A text setting that grows with what is written in it. App.css sizes the box from data-text.
@@ -40,18 +41,30 @@ const GrowingText = ({ value, placeholder, ...box }) => (
   </div>
 )
 
-// Why my agent said a message. A new message opens or stays closed as the visitor left the last one.
-const Why = ({ title, hint, text, openRef }) => {
-  const [startsOpen] = useState(() => openRef.current)
+const FieldLabel = ({ id }) => {
+  const { lang } = useLang()
+  return <label htmlFor={id}>{tr(lang, FIELDS[id].name)} <span>{tr(lang, FIELDS[id].gist)}</span></label>
+}
+
+// Why my agent said a message: the first two lines, or all of it. A new message comes the way the
+// visitor left the last one.
+const Why = ({ title, hint, text, openRef, onToggle }) => {
+  const [isOpen, setIsOpen] = useState(() => openRef.current)
+  const toggle = () => {
+    openRef.current = !isOpen
+    setIsOpen(!isOpen)
+    setTimeout(onToggle, 0) // once the box has its new height
+  }
+
   return (
-    <details className="why" open={startsOpen} onToggle={(e) => { openRef.current = e.currentTarget.open }}>
-      <summary>
+    <div className="why">
+      <button type="button" aria-expanded={isOpen} onClick={toggle}>
         <b>{title}</b>
         <span>{hint}</span>
         <ChevronDown size={18} aria-hidden="true" />
-      </summary>
-      <p>{text}</p>
-    </details>
+      </button>
+      <p onClick={isOpen ? undefined : toggle}>{text}</p>
+    </div>
   )
 }
 
@@ -83,7 +96,7 @@ const SimulationPage = () => {
   const followRef = useRef(false) // keep the newest message in view during a run
   const loadedRef = useRef(null) // the project whose saved text is on the page
   const runButtonRef = useRef(null)
-  const whyOpenRef = useRef(true)
+  const whyOpenRef = useRef(false)
   const tabsRef = useRef(null)
   const settingsRef = useRef(null)
   const [notice, setNotice] = useState('') // a key of PROBLEMS, or nothing
@@ -101,6 +114,7 @@ const SimulationPage = () => {
 
   // Ends the live run for good: its request and its pause are aborted, and it cannot touch the page again.
   const stopRun = useCallback(() => {
+    if (runRef.current?.conversations.length === 0) setMineOpen(true) // nothing was said, so the page is the form again
     runRef.current?.controller.abort()
     runRef.current = null
     setIsRunning(false)
@@ -180,8 +194,7 @@ const SimulationPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType])
 
-  // Header buttons: refill the example in the current UI language, or empty every field. The pressed
-  // button then has nothing left to do and disappears, so the one beside it takes the focus.
+  // Header buttons: refill the example in the current UI language, or empty every field.
   const fillFields = (f) => {
     setSituation(f.situation)
     setMyPosition(f.myPosition)
@@ -190,7 +203,13 @@ const SimulationPage = () => {
     setMyInferenceStrategy(f.myInferenceStrategy)
     setOpponentType(f.opponentType)
   }
+  // What the visitor wrote would be gone for good, so that is asked first. The pressed button then has
+  // nothing left to do and disappears, so the one beside it takes the focus.
   const pressSettingsButton = (f) => {
+    const example = exampleFields(lang)
+    const texts = localizeExample({ situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy }, lang)
+    const hasOwnText = Object.keys(texts).some((key) => texts[key].trim() && texts[key] !== example[key])
+    if (hasOwnText && !confirm(t('Clear what you wrote? This cannot be undone.', '직접 쓴 글을 지울까요? 지운 글은 되돌릴 수 없습니다.'))) return
     fillFields(f)
     setTimeout(() => settingsRef.current?.querySelector('button')?.focus(), 0)
   }
@@ -217,9 +236,10 @@ const SimulationPage = () => {
     if (!isRunning) followRef.current = false
   }, [rounds, isRunning, isLoading])
 
-  const handleLogScroll = (e) => {
-    const log = e.currentTarget
-    if (isRunning) followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40
+  // Reading further up, or a reason just opened past the bottom edge, is not interrupted by a new message.
+  const followIfAtEnd = () => {
+    const log = conversationEndRef.current?.parentElement
+    if (log && isRunning) followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40
   }
 
   // Shows and saves the current round's dialogue. A round that has ended leaves an empty one after it.
@@ -464,7 +484,7 @@ Append it only after the actual message, never in reasoning.`
     { id: 'interest', field: myInterest, name: t('Interest', '이해관계') },
     { id: 'disclosure', field: myDisclosureStrategy, name: t('Disclosure Strategy', '공개 전략') },
     { id: 'inference', field: myInferenceStrategy, name: t('Inference Strategy', '추론 전략') },
-    { id: 'cunning', field: opponentType, name: t('Opponent', '상대') }
+    { id: 'cunning', field: opponentType, name: t('Opponent (choose one)', '상대(하나 고르기)') }
   ].filter(f => !f.field?.trim())
 
   const handleRun = async () => {
@@ -611,7 +631,7 @@ Append it only after the actual message, never in reasoning.`
             ? <span>{EXAMPLE[lang].name}</span>
             : (
               <button type="button" className="text-button" onClick={loadExample} disabled={isRunning}>
-                {isBlank ? t('Use the example', '예시로 채우기') : t('Replace with the example', '예시로 바꾸기')}
+                {isBlank ? t('Use the example', '예시로 채우기') : t('Restore the example', '예시로 되돌리기')}
               </button>
             )}
           {!isBlank && (
@@ -648,9 +668,12 @@ Append it only after the actual message, never in reasoning.`
             <section className="opponent">
               <h2 id="opponent-title" className="panel-title theirs"><Face who="theirs" />{t('Opponent', '상대')}</h2>
               <div className={`segmented ${isMissing('cunning') ? 'is-missing' : ''}`} role="group" aria-labelledby="opponent-title">
-                {[['cunning', 'Cunning'], ['desperate', 'Desperate']].map(([type, name]) => (
+                {[
+                  ['cunning', 'Cunning', t('Sly and crafty', '교활한 상대')],
+                  ['desperate', 'Desperate', t('Pleads and begs', '애원하는 상대')]
+                ].map(([type, name, manner]) => (
                   <button key={type} id={type} type="button" aria-pressed={opponentType === type} onClick={() => setOpponentType(type)} disabled={isRunning}>
-                    {name}
+                    <b>{name}</b> {manner}
                   </button>
                 ))}
               </div>
@@ -660,7 +683,7 @@ Append it only after the actual message, never in reasoning.`
           <section className={`mine-panel ${mineOpen ? 'is-open' : ''}`}>
             <button type="button" className="fold" aria-expanded={mineOpen} aria-controls="mine-body" onClick={() => showPanel('mine', !mineOpen)}>
               <Face who="mine" size={28} />
-              <b>{t('My instructions', '내가 준 지시')}</b>
+              <b>{t('Four instructions', '지시 네 가지')}</b>
               <span>{t('Only my agent reads this', '내 에이전트만 읽습니다')}</span>
               <ChevronDown size={20} aria-hidden="true" />
             </button>
@@ -668,7 +691,7 @@ Append it only after the actual message, never in reasoning.`
               <h2 className="panel-title"><Face who="mine" />{t('My agent', '내 에이전트')}</h2>
               <p className="panel-hint">{t('Only my agent reads this', '내 에이전트만 읽습니다')}</p>
               <div className="setting">
-                <label htmlFor="position">{t('Position', '입장(Position)')}</label>
+                <FieldLabel id="position" />
                 <GrowingText
                   {...box('position')}
                   value={myPosition}
@@ -677,7 +700,7 @@ Append it only after the actual message, never in reasoning.`
                 />
               </div>
               <div className="setting">
-                <label htmlFor="interest">{t('Interest', '이해관계(Interest)')}</label>
+                <FieldLabel id="interest" />
                 <GrowingText
                   {...box('interest')}
                   value={myInterest}
@@ -686,7 +709,7 @@ Append it only after the actual message, never in reasoning.`
                 />
               </div>
               <div className="setting">
-                <label htmlFor="disclosure">{t('Disclosure Strategy', '공개 전략(Disclosure Strategy)')}</label>
+                <FieldLabel id="disclosure" />
                 <GrowingText
                   {...box('disclosure')}
                   value={myDisclosureStrategy}
@@ -695,7 +718,7 @@ Append it only after the actual message, never in reasoning.`
                 />
               </div>
               <div className="setting">
-                <label htmlFor="inference">{t('Inference Strategy', '추론 전략(Inference Strategy)')}</label>
+                <FieldLabel id="inference" />
                 <GrowingText
                   {...box('inference')}
                   value={myInferenceStrategy}
@@ -714,7 +737,7 @@ Append it only after the actual message, never in reasoning.`
                 <button key={round.id} type="button" aria-pressed={currentRound === round.id} onClick={() => openRound(round)} disabled={isRunning}>
                   {isNewRound(round)
                     ? <><Plus size={16} aria-hidden="true" />{t('New round', '새 라운드')}</>
-                    : `Round ${round.id}`}
+                    : t(`Round ${round.id}`, `라운드 ${round.id}`)}
                   {isFinished(round.conversations || []) && <Check size={16} aria-label={t('finished', '끝남')} />}
                 </button>
               ))}
@@ -727,18 +750,20 @@ Append it only after the actual message, never in reasoning.`
             role="log"
             aria-labelledby="dialogue-title"
             tabIndex={count ? 0 : -1}
-            onScroll={handleLogScroll}
+            onScroll={followIfAtEnd}
           >
             {phase === 'empty' && <Scene sizes="(min-width: 47.5rem) 560px, 260px" />}
             {conversations.map((conv) => conv.role === 'myASA' ? (
               <div key={conv.id} className="message mine">
+                <Face who="mine" />
                 <p className="bubble"><span className="sr-only">{t('My agent', '내 에이전트')}: </span>{withoutEndMarker(conv.message)}</p>
                 {conv.reasoning && (
                   <Why
                     title={t('Why it said this', '이렇게 말한 이유')}
-                    hint={t('Only you see this', '나만 볼 수 있습니다')}
+                    hint={t('Hidden from opponent', '상대는 보지 못합니다')}
                     text={conv.reasoning}
                     openRef={whyOpenRef}
+                    onToggle={followIfAtEnd}
                   />
                 )}
               </div>
@@ -750,7 +775,7 @@ Append it only after the actual message, never in reasoning.`
             ))}
             {isLoading && (
               <div className={`message ${currentTurnInfo.who}`} aria-hidden="true">
-                {currentTurnInfo.who === 'theirs' && <Face who="theirs" />}
+                <Face who={currentTurnInfo.who} />
                 <p className="bubble typing"><i /><i /><i /></p>
               </div>
             )}
@@ -760,14 +785,14 @@ Append it only after the actual message, never in reasoning.`
           <div className="compose">
             <p className="sr-only" role="status">{isLoading ? `${currentTurnInfo.role} ${t('is responding...', '응답 생성 중...')}` : ''}</p>
             {problem && <p className="notice" role="alert"><CircleAlert size={18} aria-hidden="true" />{problem}</p>}
-            {!isRunning && <p id="sent-hint" className="sent-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글을 xAI로 보내 대화를 만듭니다. 개인정보는 쓰지 마세요.')}</p>}
+            {!isRunning && <p id="sent-hint" className="sent-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글을 AI 회사 xAI에 보내 대화를 만듭니다. 개인정보는 쓰지 마세요.')}</p>}
             <div className="compose-row">
               {phase === 'stopped' && (
                 <>
                   <p className="tally">
-                    {finished
-                      ? t(`Finished after ${messages}`, `${count}번째 메시지에서 끝났습니다`)
-                      : t(`Stopped after ${messages}`, `${count}번째 메시지에서 멈췄습니다`)}
+                    {!finished ? t(`Stopped after ${messages}`, `${count}번째 메시지에서 멈췄습니다`)
+                      : count < MAX_TURNS ? t(`The agents finished after ${messages}`, `${count}번째 메시지에서 협상이 끝났습니다`)
+                      : t(`Reached the ${MAX_TURNS}-message limit`, `메시지 ${MAX_TURNS}개를 모두 주고받았습니다`)}
                   </p>
                   <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Clear dialogue', '대화 지우기')}</button>
                 </>
@@ -775,10 +800,10 @@ Append it only after the actual message, never in reasoning.`
               {/* aria-disabled, not disabled: a disabled button drops keyboard focus. During a run it says how far the talk is. */}
               <button ref={runButtonRef} type="button" className="button run-button" onClick={handleRun} aria-disabled={isRunning}>
                 {isRunning
-                  ? <><Face who={currentTurnInfo.who} size={26} />{t(`Message ${currentTurnInfo.turn} of up to ${currentTurnInfo.total}`, `${currentTurnInfo.turn}번째 메시지 (최대 ${currentTurnInfo.total}개)`)}</>
+                  ? <><Face who={currentTurnInfo.who} size={26} />{t(`Message ${currentTurnInfo.turn} (up to\u00a0${currentTurnInfo.total})`, `${currentTurnInfo.turn}번째 메시지 (최대\u00a0${currentTurnInfo.total}개)`)}</>
                   : !finished ? runLabel(count)
-                  : isNewRound(rounds.at(-1)) ? t('Open a new round', '새 라운드 열기')
-                  : t(`Open Round ${rounds.at(-1).id}`, `Round ${rounds.at(-1).id} 열기`)}
+                  : isNewRound(rounds.at(-1)) ? <><Plus size={18} aria-hidden="true" />{t('New round', '새 라운드')}</>
+                  : t(`Open Round ${rounds.at(-1).id}`, `라운드 ${rounds.at(-1).id} 열기`)}
               </button>
               {isRunning && (
                 <button type="button" className="button quiet cancel-button" onClick={(e) => { if (e.detail < 2) handleCancel() }}>

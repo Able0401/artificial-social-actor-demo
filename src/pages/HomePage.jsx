@@ -1,33 +1,11 @@
 import { Link } from 'react-router-dom'
 import { EXAMPLE, EXAMPLE_DIALOGUE } from '../lib/example'
+import { FIELDS } from '../lib/fields'
 import { LangToggle, useLang, tr } from '../lib/i18n'
 import { Face, Scene } from '../lib/stage'
 
 // Landing page: what the research is, one example, and the way into the demo.
 const REPO = 'https://github.com/Able0401/artificial-social-actor-demo'
-
-const FIELDS = [
-  {
-    key: 'P',
-    name: { en: 'Position', ko: '입장(Position)' },
-    text: { en: 'What you openly ask for.', ko: '겉으로 드러내는 요구.' }
-  },
-  {
-    key: 'I',
-    name: { en: 'Interest', ko: '이해관계(Interest)' },
-    text: { en: 'Why you ask for it. Your agent knows; the other side does not.', ko: '그렇게 요구하는 이유. 내 에이전트만 알고 상대는 모릅니다.' }
-  },
-  {
-    key: 'D',
-    name: { en: 'Disclosure Strategy', ko: '공개 전략(Disclosure Strategy)' },
-    text: { en: 'What your agent may reveal, and when.', ko: '무엇을, 언제 밝혀도 되는지.' }
-  },
-  {
-    key: 'R',
-    name: { en: 'Inference Strategy', ko: '추론 전략(Inference Strategy)' },
-    text: { en: "How your agent reads the other side's moves.", ko: '상대의 말을 어떻게 받아들일지.' }
-  }
-]
 
 // What both agents know and what only mine knows, beside what they say to each other.
 function Example() {
@@ -50,9 +28,9 @@ function Example() {
       <div className="kept">
         <h3>{t('Only my agent knows', '내 에이전트만 아는 것')}</h3>
         <dl>
-          <dt>{t('Interest', '이해관계(Interest)')}</dt>
+          <dt>{tr(lang, FIELDS.interest.name)}</dt>
           <dd>{example.myInterest}</dd>
-          <dt>{t('Disclosure Strategy', '공개 전략(Disclosure Strategy)')}</dt>
+          <dt>{tr(lang, FIELDS.disclosure.name)}</dt>
           <dd>{example.myDisclosureStrategy}</dd>
         </dl>
       </div>
@@ -66,6 +44,7 @@ function Example() {
             </div>
           </div>
         ))}
+        {lang === 'ko' && <p className="translated">두 에이전트가 영어로 나눈 대화를 우리말로 옮겼습니다.</p>}
       </div>
     </section>
   )
@@ -89,7 +68,7 @@ export default function HomePage() {
             <p className="lead">
               {t(
                 'Tell an AI agent how to negotiate for you, then watch it negotiate with another agent.',
-                'AI 에이전트에게 협상 방법을 알려 주고, 나 대신 상대 에이전트와 협상하는 모습을 봅니다.'
+                '협상 방법을 알려 주면 AI 에이전트가 나\u00a0대신 다른 AI\u00a0에이전트와 협상합니다. 그\u00a0대화를 지켜보세요.'
               )}
             </p>
             <div className="hero-actions">
@@ -105,17 +84,17 @@ export default function HomePage() {
         <section className="home-section">
           <h2>{t('Four instructions for your agent', '내 에이전트에게 주는 지시 네 가지')}</h2>
           <dl className="home-fields">
-            {FIELDS.map((field) => (
-              <div key={field.key}>
-                <dt>{tr(lang, field.name)}</dt>
-                <dd>{tr(lang, field.text)}</dd>
+            {Object.entries(FIELDS).map(([key, { name, gist }]) => (
+              <div key={key}>
+                <dt>{tr(lang, name)}</dt>
+                <dd>{tr(lang, gist)}</dd>
               </div>
             ))}
           </dl>
           <p className="home-note">
             {t(
-              'The opponent runs on the same model as your agent. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning or Desperate.',
-              '상대 역할도 같은 모델이 맡습니다. 협상 상황과 대화만 읽고 이 네 가지 지시는 읽지 못합니다. 성향은 Cunning과 Desperate 중에서 내가 고릅니다.'
+              'The opponent runs on the same model as your agent. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning is sly and crafty, Desperate pleads and begs.',
+              '상대 에이전트도 내 에이전트와 같은 AI 모델입니다. 협상 상황과 대화만 읽고, 이 네 가지 지시는 읽지 못합니다. 상대의 성향은 내가 고르며, Cunning은 교활하게 나오고 Desperate는 애원하며 매달립니다.'
             )}
           </p>
         </section>
@@ -140,8 +119,14 @@ export default function HomePage() {
           </p>
           <p className="home-abstract">
             {t(
-              'Position and interest come from principled negotiation (Fisher and Ury, Getting to Yes); disclosure and inference strategy are what the thesis studies. In the user study, 12 participants set up an agent for three negotiations they would like to hand off, ran the simulation, revised their settings, ran it again and were interviewed. This demo uses the study\'s prompts. xAI retired the study\'s model (grok-4-0709) in May 2026 and now answers with grok-4.3 in its place.',
-              '입장과 이해관계는 원칙 협상(Fisher와 Ury, Getting to Yes)에서 가져왔고, 공개 전략과 추론 전략이 이 논문이 다루는 부분이다. 사용자 연구에서 참가자 12명이 맡기고 싶은 협상 세 가지에 에이전트를 설정해 실행하고, 설정을 고쳐 다시 실행한 뒤 인터뷰했다. 이 데모는 연구 때의 프롬프트를 그대로 쓴다. 연구에 쓴 모델(grok-4-0709)은 2026년 5월에 종료되어, 지금은 grok-4.3이 대신 답한다.'
+              'Position and interest come from principled negotiation (Fisher and Ury, Getting to Yes); disclosure and inference strategy are what the thesis studies. In the user study, 12 participants set up an agent for three negotiations they would like to hand off, ran the simulation, revised their settings, ran it again and were interviewed.',
+              '입장과 이해관계는 원칙 협상(Fisher와 Ury, Getting to Yes)에서 가져왔고, 공개 전략과 추론 전략이 이 논문이 다루는 부분이다. 사용자 연구에서 참가자 12명이 맡기고 싶은 협상 세 가지에 에이전트를 설정해 실행하고, 설정을 고쳐 다시 실행한 뒤 인터뷰했다.'
+            )}
+          </p>
+          <p className="home-abstract">
+            {t(
+              'This demo uses the study\'s prompts. xAI retired the study\'s model (grok-4-0709) in May 2026, so grok-4.3 now answers in its place.',
+              '이 데모는 연구에서 쓴 프롬프트를 그대로 쓴다. 연구에 쓴 xAI 모델 grok-4-0709는 2026년 5월에 서비스가 끝나서, 지금은 grok-4.3이 대신 답한다.'
             )}
           </p>
         </section>

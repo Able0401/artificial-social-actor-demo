@@ -10,7 +10,7 @@
 
 ![Two agents negotiating the used-laptop example in the demo](docs/screenshot.png)
 
-<sub>The demo during a run of the example. Left: the context both agents read, and the opponent type. Middle: the dialogue, with the model's reasoning under my agent's message. Right: the four fields only my agent reads.</sub>
+<sub>The demo during a run of the example. Left: the context both agents read, and the opponent's style. Middle: the dialogue, with the model's reasoning under your agent's messages. Right: the four instructions only your agent reads.</sub>
 
 ---
 
@@ -68,15 +68,15 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 ## How it works
 
 0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
-1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field, and **Use the example** (**Replace with the example** once you have written something) fills it in again.
+1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field, and **Use the example** (**Restore the example** once you have written something) fills it in again.
 2. **Write the dealmaking context**, the scenario both agents share.
-3. **Fill in "My agent"** with the four fields above. An empty field says what to write in it.
-4. **Pick the opponent type.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
+3. **Fill in "My agent"** with the four fields above. Empty fields show a hint about what to write.
+4. **Pick the opponent's style.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
 5. **Press "Start the negotiation".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** ends the run early and **Continue** picks it up from the last message.
-6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
-7. **Try another round.** When a run ends or is stopped, **New round** appears next to it. It opens an empty dialogue with the same settings, so you can change your strategy and run again. **Clear dialogue** empties the round you are looking at.
+6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the start of the reasoning the model gave for that turn. Click it to read all of it. The opponent's reasoning is generated too but hidden, as it was in the study.
+7. **Try another round.** When a run ends or is stopped, a **New round** tab appears beside it. It opens an empty dialogue and keeps your settings, so you only edit what you want to change. **Clear dialogue** empties the round you are looking at.
 
-These settings are the study's. The model that answers is not: xAI retired `grok-4-0709` on 15 May 2026 and [answers requests for it with `grok-4.3`](https://docs.x.ai/developers/migration/may-15-retirement).
+These settings come from the study, but the model has changed. xAI retired `grok-4-0709` on 15 May 2026 and [now answers requests for it with `grok-4.3`](https://docs.x.ai/developers/migration/may-15-retirement).
 
 | Setting | Value |
 |---|---|
@@ -173,5 +173,5 @@ ASA(Artificial Social Actor)는 협상을 AI 에이전트에게 맡기는 연구
 - 언어: 오른쪽 위 EN / KO 스위치로 화면과 모델 프롬프트 언어를 함께 바꿉니다. 기본값은 영어이고, KO는 연구 때 쓴 한국어 프롬프트 그대로입니다.
 - 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. 칸을 비우면 무엇을 쓰는 칸인지 나옵니다.
 - API 키: 필요 없습니다. 모델 호출은 데모용 xAI 키를 가진 Firebase 함수(`functions/index.js`)를 거칩니다. 방문자마다 하루 호출 수가 정해져 있고, 협상 한 번은 20회입니다.
-- 온도(0.7)와 JSON 출력 형식은 연구 때와 같습니다. 연구에 쓴 모델 `grok-4-0709`는 2026년 5월 15일에 종료되어, 지금은 `grok-4.3`이 대신 답합니다.
+- temperature(0.7)와 JSON 출력 형식은 연구 때와 같습니다. 연구에 쓴 모델 `grok-4-0709`는 2026년 5월 15일에 서비스가 끝나서, 지금은 `grok-4.3`이 대신 답합니다.
 - 설정과 대화는 브라우저에만 저장됩니다. 프록시는 대화를 저장하지 않습니다.
