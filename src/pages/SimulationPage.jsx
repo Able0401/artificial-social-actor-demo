@@ -71,6 +71,7 @@ const SimulationPage = () => {
   const [turnCount, setTurnCount] = useState({ myASA: 0, counterpart: 0 })
   const runRef = useRef(null) // the live run: { controller, conversations }. Never more than one.
   const followRef = useRef(false) // keep the newest message in view during a run
+  const loadedRef = useRef(null) // the project whose saved text is on the page
   const runButtonRef = useRef(null)
   const whyOpenRef = useRef(true)
   const tabsRef = useRef(null)
@@ -92,10 +93,14 @@ const SimulationPage = () => {
   // effect below, which runs again after every save.
   useEffect(() => stopRun, [projectId, stopRun])
 
+  // Loads a project once. This also runs after every save, and loading again would put the saved
+  // text over what was typed in the meantime.
   useEffect(() => {
+    if (loadedRef.current === projectId) return
     console.log('🔄 SimulationPage useEffect 시작', { projectId })
 
     const loadedProject = getProject(projectId)
+    loadedRef.current = loadedProject ? projectId : null
     console.log('📂 프로젝트 로드 시도', { projectId, loadedProject })
     
     if (!loadedProject) {
@@ -145,24 +150,12 @@ const SimulationPage = () => {
     return currentRoundData?.conversations || []
   }
 
-  // Saves what is on the page, plus a change made by the same click. The timer keeps the saves in
-  // order: a text box that loses focus to a click saves first, then the click.
-  const saveLater = (change) => {
-    setTimeout(() => {
-      updateProject(projectId, {
-        situation,
-        myPosition,
-        myInterest,
-        myDisclosureStrategy,
-        myInferenceStrategy,
-        opponentType,
-        rounds,
-        currentRound,
-        ...change
-      })
-    }, 0)
-  }
-  const saveProjectState = () => saveLater()
+  // Saves the settings as they are typed.
+  useEffect(() => {
+    if (project?.id !== projectId) return // still loading
+    updateProject(projectId, { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType])
 
   // Header buttons: refill the example in the current UI language, or empty every field.
   const fillFields = (f) => {
@@ -172,7 +165,6 @@ const SimulationPage = () => {
     setMyDisclosureStrategy(f.myDisclosureStrategy)
     setMyInferenceStrategy(f.myInferenceStrategy)
     setOpponentType(f.opponentType)
-    updateProject(projectId, { ...f, rounds, currentRound })
   }
   const loadExample = () => fillFields(exampleFields(lang))
   const clearFields = () => fillFields({
@@ -553,13 +545,7 @@ Append it only after the actual message, never in reasoning.`
     })
     setNotice('')
     setMineOpen(conversations.length === 0)
-    saveLater({ currentRound: round.id })
-  }
-
-  const chooseOpponent = (type) => {
-    if (opponentType === type) return
-    setOpponentType(type)
-    saveLater({ opponentType: type })
+    updateProject(projectId, { currentRound: round.id })
   }
 
   // With many rounds the row of tabs scrolls. Keep the open one in sight.
@@ -592,7 +578,7 @@ Append it only after the actual message, never in reasoning.`
     `${t('Please fill in', '비어 있는 칸을 채워 주세요')}: ${emptyFields.map((f) => f.name).join(', ')}`)
 
   // What every text setting shares.
-  const box = (id) => ({ id, disabled: isRunning, onBlur: saveProjectState, 'aria-invalid': isMissing(id) })
+  const box = (id) => ({ id, disabled: isRunning, 'aria-invalid': isMissing(id) })
 
   return (
     <div className="sim" data-phase={phase}>
@@ -642,7 +628,7 @@ Append it only after the actual message, never in reasoning.`
               <h2 id="opponent-title" className="panel-title theirs"><Face who="theirs" />{t('Opponent', '상대')}</h2>
               <div className={`segmented ${isMissing('cunning') ? 'is-missing' : ''}`} role="group" aria-labelledby="opponent-title">
                 {[['cunning', 'Cunning'], ['desperate', 'Desperate']].map(([type, name]) => (
-                  <button key={type} id={type} type="button" aria-pressed={opponentType === type} onClick={() => chooseOpponent(type)} disabled={isRunning}>
+                  <button key={type} id={type} type="button" aria-pressed={opponentType === type} onClick={() => setOpponentType(type)} disabled={isRunning}>
                     {name}
                   </button>
                 ))}
