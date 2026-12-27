@@ -68,7 +68,7 @@ export default function HomePage() {
             <p className="lead">
               {t(
                 'Tell an AI agent how to negotiate for you, then watch it negotiate with another agent.',
-                '협상 방법을 알려 주면 AI 에이전트가 나\u00a0대신 다른 AI\u00a0에이전트와 협상합니다. 그\u00a0대화를 지켜보세요.'
+                '어떻게 협상할지 알려 주면 AI 에이전트가 나를\u00a0대신해 다른 AI\u00a0에이전트와 협상합니다. 두\u00a0에이전트의 대화를 지켜보세요.'
               )}
             </p>
             <div className="hero-actions">
@@ -93,8 +93,8 @@ export default function HomePage() {
           </dl>
           <p className="home-note">
             {t(
-              'The opponent runs on the same model as your agent. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning is sly and crafty, Desperate pleads and begs.',
-              '상대 에이전트도 내 에이전트와 같은 AI 모델입니다. 협상 상황과 대화만 읽고, 이 네 가지 지시는 읽지 못합니다. 상대의 성향은 내가 고르며, Cunning은 교활하게 나오고 Desperate는 애원하며 매달립니다.'
+              'Both agents run on the same AI model. The opponent reads the dealmaking context and the dialogue, but never sees these four instructions. You choose its style: Cunning is sly and crafty, Desperate pleads and begs.',
+              '두 에이전트는 같은 AI 모델을 쓰지만, 상대 에이전트는 협상 상황과 대화만 읽고 이 네 가지 지시는 보지 못합니다. 상대의 성향은 직접 고릅니다. Cunning을 고르면 교활하게 협상하고, Desperate를 고르면 애원하며 매달립니다.'
             )}
           </p>
         </section>
@@ -125,7 +125,7 @@ export default function HomePage() {
           </p>
           <p className="home-abstract">
             {t(
-              'This demo uses the study\'s prompts. xAI retired the study\'s model (grok-4-0709) in May 2026, so grok-4.3 now answers in its place.',
+              'This demo uses the same prompts as the study. xAI retired the study\'s model (grok-4-0709) in May 2026, so grok-4.3 now answers in its place.',
               '이 데모는 연구에서 쓴 프롬프트를 그대로 쓴다. 연구에 쓴 xAI 모델 grok-4-0709는 2026년 5월에 서비스가 끝나서, 지금은 grok-4.3이 대신 답한다.'
             )}
           </p>

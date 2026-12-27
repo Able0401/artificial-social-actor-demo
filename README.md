@@ -68,12 +68,12 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 ## How it works
 
 0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
-1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field, and **Use the example** (**Restore the example** once you have written something) fills it in again.
+1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field. **Use the example** fills them in again; once you have written something, that button reads **Restore the example**.
 2. **Write the dealmaking context**, the scenario both agents share.
 3. **Fill in "My agent"** with the four fields above. Empty fields show a hint about what to write.
 4. **Pick the opponent's style.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
-5. **Press "Start the negotiation".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** ends the run early and **Continue** picks it up from the last message.
-6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the start of the reasoning the model gave for that turn. Click it to read all of it. The opponent's reasoning is generated too but hidden, as it was in the study.
+5. **Press "Let the agents negotiate".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** ends the run early and **Continue** picks it up from the last message.
+6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the first lines of the model's reasoning for that turn. Click it to read the rest. The opponent's reasoning is generated too but hidden, as it was in the study.
 7. **Try another round.** When a run ends or is stopped, a **New round** tab appears beside it. It opens an empty dialogue and keeps your settings, so you only edit what you want to change. **Clear dialogue** empties the round you are looking at.
 
 These settings come from the study, but the model has changed. xAI retired `grok-4-0709` on 15 May 2026 and [now answers requests for it with `grok-4.3`](https://docs.x.ai/developers/migration/may-15-retirement).

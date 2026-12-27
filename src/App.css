@@ -629,24 +629,25 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   line-height: 1.45;
 }
 
-/* Stays at the top while its text scrolls by, so the text is never taken for something said. */
 .why button {
-  position: sticky;
-  top: 0;
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: .5rem;
+  column-gap: .4375rem;
   width: 100%;
-  padding: .625rem .8125rem;
+  padding: .625rem 2.125rem .625rem .8125rem;
   border-radius: 10px;
   background: #fff;
   color: var(--mine-ink);
   text-align: left;
 }
 
+/* Once opened, the title stays at the top while its text scrolls by, so the text is never taken for something said. */
+.why [aria-expanded='true'] { position: sticky; top: 0; }
 .why b { font-weight: 600; white-space: nowrap; }
-.why span { margin-right: auto; color: var(--ink-2); font-size: .8125rem; }
-.why svg { align-self: center; transition: transform 160ms var(--ease-out); }
+.why span { color: var(--ink-2); font-size: .8125rem; }
+.why svg { position: absolute; top: .6875rem; right: .75rem; transition: transform 160ms var(--ease-out); }
 .why [aria-expanded='true'] svg { transform: rotate(180deg); }
 .why p { margin: 0 .8125rem .6875rem; white-space: pre-line; overflow-wrap: anywhere; }
 
@@ -786,8 +787,8 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   justify-items: center;
   gap: 1.5rem;
   max-width: 34rem;
-  margin: 22vh auto 0;
-  padding: 0 1.25rem;
+  margin: 0 auto;
+  padding: 22vh 1.25rem 0; /* a top margin would push the whole page down, then up again */
   text-align: center;
   animation: appear 0s .3s backwards; /* says nothing if the page opens at once */
 }

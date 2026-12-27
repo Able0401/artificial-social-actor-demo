@@ -26,12 +26,12 @@ const pause = (ms, signal) => new Promise((resolve) => {
 
 // What stopped a run and what to do about it. `button` is what the main button says.
 const PROBLEMS = {
-  offline: (button) => ({ en: `Could not reach the model. Check your internet connection, then press “${button}”.`, ko: `AI에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.` }),
+  offline: (button) => ({ en: `Could not reach the AI. Check your internet connection, then press “${button}”.`, ko: `AI에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.` }),
   limit: () => ({ en: 'The demo has reached its daily limit. Please try again tomorrow.', ko: '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해 주세요.' }),
-  long: (button) => ({ en: `Your text and the dialogue are too long to send. Shorten your text, then press “${button}”.`, ko: `쓴 글과 대화가 너무 길어 보내지 못했습니다. 글을 줄인 뒤 ‘${button}’를 눌러 주세요.` }),
-  silent: (button) => ({ en: `The model did not respond. Press “${button}”.`, ko: `AI가 응답하지 않았습니다. ‘${button}’를 눌러 주세요.` }),
-  unreadable: (button) => ({ en: `The model's answer could not be read. Press “${button}”.`, ko: `AI의 답을 제대로 받지 못했습니다. ‘${button}’를 눌러 주세요.` }),
-  slow: (button) => ({ en: `The model took too long to answer. Press “${button}”.`, ko: `AI가 답하는 데 너무 오래 걸려 멈췄습니다. ‘${button}’를 눌러 주세요.` })
+  long: (button) => ({ en: `Your text and the dialogue are too long to send. Shorten your text, then press “${button}”.`, ko: `입력한 글과 대화가 너무 길어 보내지 못했습니다. 입력한 글을 줄인 뒤 ‘${button}’를 눌러 주세요.` }),
+  silent: (button) => ({ en: `The AI did not respond. Press “${button}”.`, ko: `AI가 응답하지 않았습니다. ‘${button}’를 눌러 주세요.` }),
+  unreadable: (button) => ({ en: `The AI's answer could not be read. Press “${button}”.`, ko: `AI의 답을 제대로 받지 못했습니다. ‘${button}’를 눌러 주세요.` }),
+  slow: (button) => ({ en: `The AI took too long to answer. Press “${button}”.`, ko: `AI가 답하는 데 너무 오래 걸려 협상을 멈췄습니다. ‘${button}’를 눌러 주세요.` })
 }
 
 // A text setting that grows with what is written in it. App.css sizes the box from data-text.
@@ -50,14 +50,18 @@ const FieldLabel = ({ id }) => {
 // visitor left the last one.
 const Why = ({ title, hint, text, openRef, onToggle }) => {
   const [isOpen, setIsOpen] = useState(() => openRef.current)
+  const boxRef = useRef(null)
   const toggle = () => {
     openRef.current = !isOpen
     setIsOpen(!isOpen)
-    setTimeout(onToggle, 0) // once the box has its new height
+    setTimeout(() => { // once the box has its new height
+      if (openRef.current) boxRef.current?.scrollIntoView({ block: 'nearest' }) // the rest of it may be below the edge
+      onToggle()
+    }, 0)
   }
 
   return (
-    <div className="why">
+    <div className="why" ref={boxRef}>
       <button type="button" aria-expanded={isOpen} onClick={toggle}>
         <b>{title}</b>
         <span>{hint}</span>
@@ -209,7 +213,7 @@ const SimulationPage = () => {
     const example = exampleFields(lang)
     const texts = localizeExample({ situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy }, lang)
     const hasOwnText = Object.keys(texts).some((key) => texts[key].trim() && texts[key] !== example[key])
-    if (hasOwnText && !confirm(t('Clear what you wrote? This cannot be undone.', '직접 쓴 글을 지울까요? 지운 글은 되돌릴 수 없습니다.'))) return
+    if (hasOwnText && !confirm(t('Clear what you wrote? This cannot be undone.', '직접 쓴 글을 지울까요? 한번 지우면 되살릴 수 없습니다.'))) return
     fillFields(f)
     setTimeout(() => settingsRef.current?.querySelector('button')?.focus(), 0)
   }
@@ -267,7 +271,7 @@ const SimulationPage = () => {
   }
 
   // The main button's name when a round has this many messages.
-  const runLabel = (count) => count ? t('Continue', '이어서 하기') : t('Start the negotiation', '협상 시작하기')
+  const runLabel = (count) => count ? t('Continue', '이어서 하기') : t('Let the agents negotiate', '협상 맡기기')
 
   const generateSingleTurn = async (currentRole, conversationHistory, signal) => {
     console.log('🚀 단일 턴 생성 시작:', currentRole)
@@ -530,7 +534,7 @@ Append it only after the actual message, never in reasoning.`
       실행중: isRunning
     })
     
-    if (confirm(t('Clear this dialogue? This cannot be undone.', '이 대화를 지울까요? 지운 대화는 되돌릴 수 없습니다.'))) {
+    if (confirm(t('Clear this dialogue? This cannot be undone.', '이 대화를 지울까요? 한번 지우면 되살릴 수 없습니다.'))) {
       console.log('✅ 사용자 초기화 확인')
       
       // 현재 라운드만 초기화
@@ -791,8 +795,8 @@ Append it only after the actual message, never in reasoning.`
                 <>
                   <p className="tally">
                     {!finished ? t(`Stopped after ${messages}`, `${count}번째 메시지에서 멈췄습니다`)
-                      : count < MAX_TURNS ? t(`The agents finished after ${messages}`, `${count}번째 메시지에서 협상이 끝났습니다`)
-                      : t(`Reached the ${MAX_TURNS}-message limit`, `메시지 ${MAX_TURNS}개를 모두 주고받았습니다`)}
+                      : count < MAX_TURNS ? t(`Negotiation ended after ${messages}`, `${count}번째 메시지에서 협상이 끝났습니다`)
+                      : t(`Reached the ${MAX_TURNS}-message limit`, `메시지 ${MAX_TURNS}개를 다 써서 협상이 끝났습니다`)}
                   </p>
                   <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Clear dialogue', '대화 지우기')}</button>
                 </>

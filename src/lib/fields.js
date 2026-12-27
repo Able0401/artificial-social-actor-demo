@@ -10,10 +10,10 @@ export const FIELDS = {
   },
   disclosure: {
     name: { en: 'Disclosure Strategy', ko: '공개 전략(Disclosure Strategy)' },
-    gist: { en: 'What it may reveal, and when', ko: '무엇을 언제 밝힐지' }
+    gist: { en: 'What to reveal, and when', ko: '무엇을 언제 밝힐지' }
   },
   inference: {
     name: { en: 'Inference Strategy', ko: '추론 전략(Inference Strategy)' },
-    gist: { en: 'How it reads the other side', ko: '상대의 말을 읽는 법' }
+    gist: { en: 'How to read the opponent', ko: '상대의 속뜻을 읽는 법' }
   }
 }
