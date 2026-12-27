@@ -140,8 +140,8 @@ export default function HomePage() {
           </p>
           <p className="home-abstract">
             {t(
-              'Position and interest come from principled negotiation (Fisher and Ury, Getting to Yes); disclosure and inference strategy are what the thesis studies. In the user study, 12 participants set up an agent for three negotiations they would like to hand off, ran the simulation, revised their settings, ran it again and were interviewed. This demo uses the study\'s prompts and model (grok-4-0709).',
-              '입장과 이해관계는 원칙 협상(Fisher와 Ury, Getting to Yes)에서 가져왔고, 공개 전략과 추론 전략이 이 논문이 다루는 부분이다. 사용자 연구에서 참가자 12명이 맡기고 싶은 협상 세 가지에 에이전트를 설정해 실행하고, 설정을 고쳐 다시 실행한 뒤 인터뷰했다. 이 데모는 연구 때의 프롬프트와 모델(grok-4-0709)을 그대로 쓴다.'
+              'Position and interest come from principled negotiation (Fisher and Ury, Getting to Yes); disclosure and inference strategy are what the thesis studies. In the user study, 12 participants set up an agent for three negotiations they would like to hand off, ran the simulation, revised their settings, ran it again and were interviewed. This demo uses the study\'s prompts. xAI retired the study\'s model (grok-4-0709) in May 2026 and now answers with grok-4.3 in its place.',
+              '입장과 이해관계는 원칙 협상(Fisher와 Ury, Getting to Yes)에서 가져왔고, 공개 전략과 추론 전략이 이 논문이 다루는 부분이다. 사용자 연구에서 참가자 12명이 맡기고 싶은 협상 세 가지에 에이전트를 설정해 실행하고, 설정을 고쳐 다시 실행한 뒤 인터뷰했다. 이 데모는 연구 때의 프롬프트를 그대로 쓴다. 연구에 쓴 모델(grok-4-0709)은 2026년 5월에 종료되어, 지금은 grok-4.3이 대신 답한다.'
             )}
           </p>
         </section>

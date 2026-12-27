@@ -3,7 +3,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-live-green.svg)](https://able0401.github.io/artificial-social-actor-demo/)
 [![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-7-purple.svg)](https://vitejs.dev/)
-[![xAI Grok 4](https://img.shields.io/badge/xAI-grok--4--0709-black.svg)](https://docs.x.ai/)
+[![xAI Grok 4.3](https://img.shields.io/badge/xAI-grok--4.3-black.svg)](https://docs.x.ai/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)
 
 > You tell an AI agent what you want from a negotiation, what you are willing to reveal and how to read the other side. It then negotiates for you against another agent, and you can read its reasoning after every turn.
@@ -38,7 +38,7 @@ An Artificial Social Actor (ASA) is an LLM agent that takes part in a social int
 
 This repository is a self-contained public version of the research prototype used in a user study of how people configure such an agent. You set up your agent with four fields, pick an opponent, and watch the two agents negotiate turn by turn. Under each of your agent's messages you can see the reasoning the model produced for that turn, so you can tell whether it did what you meant or only what you wrote.
 
-The research code ran on Supabase with study accounts. This version keeps the same prompts, model and turn structure but stores projects and dialogues in your browser. Model calls go through a small proxy that holds the demo's xAI key, so visitors need no key.
+The research code ran on Supabase with study accounts. This version keeps the same prompts and turn structure but stores projects and dialogues in your browser. Model calls go through a small proxy that holds the demo's xAI key, so visitors need no key.
 
 ## Research background
 
@@ -76,16 +76,18 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 6. **Read the reasoning.** Under each of your agent's messages, **Why it said this** shows the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
 7. **Try another round.** When a run ends or is stopped, **New round** appears next to it. It opens an empty dialogue with the same settings, so you can change your strategy and run again. **Clear dialogue** empties the round you are looking at.
 
-| Setting | Value (same as the study) |
+These settings are the study's. The model that answers is not: xAI retired `grok-4-0709` on 15 May 2026 and [answers requests for it with `grok-4.3`](https://docs.x.ai/developers/migration/may-15-retirement).
+
+| Setting | Value |
 |---|---|
-| Model | `grok-4-0709` |
+| Model requested | `grok-4-0709` |
 | Temperature | 0.7 |
 | Output | JSON with `message` and `reasoning` per turn |
 | Turn limit | 20 (10 per agent), or earlier when an agent ends the talk |
 
 ## Model calls
 
-The page sends each turn's prompts to a Firebase function (`functions/index.js`). The function adds the xAI key, the study model (`grok-4-0709`) and the response schema, and returns the model's JSON. It accepts requests only from this page's origin and counts calls per IP per UTC day (`ASA_PER_IP`, default 200) and overall (`ASA_PER_DAY`, default 1000). The key is set in `functions/.env` at deploy time and is not in git or in the page bundle.
+The page sends each turn's prompts to a Firebase function (`functions/index.js`). The function adds the xAI key, the study's model name (`grok-4-0709`) and the response schema, and returns the model's JSON. It accepts requests only from this page's origin and counts calls per IP per UTC day (`ASA_PER_IP`, default 200) and overall (`ASA_PER_DAY`, default 1000). The key is set in `functions/.env` at deploy time and is not in git or in the page bundle.
 
 To deploy your own proxy, put `XAI_API_KEY=...` in `functions/.env`, run `firebase deploy --only functions:asa --project <your-project>`, and point `TURN_ENDPOINT` in `src/lib/settings.js` at the function URL.
 
@@ -173,5 +175,5 @@ ASA(Artificial Social Actor)는 협상을 AI 에이전트에게 맡기는 연구
 - 언어: 오른쪽 위 EN / KO 스위치로 화면과 모델 프롬프트 언어를 함께 바꿉니다. 기본값은 영어이고, KO는 연구 때 쓴 한국어 프롬프트 그대로입니다.
 - 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. 칸을 비우면 무엇을 쓰는 칸인지 나옵니다.
 - API 키: 필요 없습니다. 모델 호출은 데모용 xAI 키를 가진 Firebase 함수(`functions/index.js`)를 거칩니다. 방문자마다 하루 호출 수가 정해져 있고, 협상 한 번은 20회입니다.
-- 모델, 온도, JSON 출력 형식은 연구 때와 같습니다 (`grok-4-0709`, 0.7).
+- 온도(0.7)와 JSON 출력 형식은 연구 때와 같습니다. 연구에 쓴 모델 `grok-4-0709`는 2026년 5월 15일에 종료되어, 지금은 `grok-4.3`이 대신 답합니다.
 - 설정과 대화는 브라우저에만 저장됩니다. 프록시는 대화를 저장하지 않습니다.
