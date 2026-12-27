@@ -1,16 +1,17 @@
-/* Tokens ------------------------------------------------------------ */
 :root {
-  --ink: #2b2b2b;
-  --ink-2: #666;
-  --line: #d6d6d6;
-  --mine: #6a6a6a;
-  --mine-ink: #444;
-  --mine-line: #b5b5b5;
-  --mine-soft: #f0f0f0;
-  --theirs: #8f8f8f;
-  --theirs-ink: #555;
-  --theirs-soft: #ececec;
-  --font: system-ui, sans-serif;
+  /* Navy ink on white. Blue is my agent and red is the opponent, everywhere. */
+  --ink: #142b4a;
+  --ink-2: #4b5b70;
+  --line: #d9dfe7;
+  --field: #8795a8;
+  --mine: #2463cd;
+  --mine-ink: #1d51ab;
+  --mine-line: #6f93d0;
+  --mine-soft: #edf3fc;
+  --theirs: #f0472e;
+  --theirs-ink: #bd3118;
+  --theirs-soft: #fdeeea;
+  --font: 'IBM Plex Sans', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
 }
 
 *,
@@ -187,6 +188,7 @@ img, svg { display: block; flex: none; }
   font-size: clamp(2.625rem, 4.7vw, 3.75rem);
   font-weight: 600;
   line-height: 1.04;
+  letter-spacing: -.025em;
   text-wrap: balance;
 }
 
@@ -433,7 +435,7 @@ img, svg { display: block; flex: none; }
   min-height: 2.75rem;
   max-height: 22rem;
   padding: .625rem .8125rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 10px;
   font-size: .9375rem;
   line-height: 1.46;

@@ -15,6 +15,9 @@ const readLang = () => {
   }
 }
 
+// The Korean half of the typeface. index.html loads the Latin half for everyone.
+const KOREAN_FONT = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap'
+
 const LangContext = createContext({ lang: 'en', setLang: () => {} })
 
 export const LangProvider = ({ children }) => {
@@ -30,7 +33,12 @@ export const LangProvider = ({ children }) => {
     try { localStorage.setItem(STORAGE_KEY, next) } catch { /* ignore */ }
   }
 
-  return <LangContext.Provider value={{ lang, setLang }}>{children}</LangContext.Provider>
+  return (
+    <LangContext.Provider value={{ lang, setLang }}>
+      {lang === 'ko' && <link rel="stylesheet" href={KOREAN_FONT} />}
+      {children}
+    </LangContext.Provider>
+  )
 }
 
 export const useLang = () => useContext(LangContext)

@@ -705,7 +705,7 @@ Append it only after the actual message, never in reasoning.`
               {rounds.map((round) => (
                 <button key={round.id} type="button" aria-pressed={currentRound === round.id} onClick={() => openRound(round)} disabled={isRunning}>
                   Round {round.id}
-                  {round.completed && <Check size={16} aria-label={t('done', '끝남')} />}
+                  {isFinished(round.conversations || []) && <Check size={16} aria-label={t('finished', '끝남')} />}
                 </button>
               ))}
             </div>
