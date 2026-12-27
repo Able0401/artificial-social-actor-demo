@@ -573,6 +573,7 @@ textarea::placeholder { color: #66758a; opacity: 1; }
 }
 
 .log {
+  position: relative; /* holds the hidden labels in the bubbles, which would lengthen the page otherwise */
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
@@ -672,6 +673,8 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   background: none;
   color: var(--ink-2);
   font-weight: 400;
+  text-align: left;
+  white-space: normal;
   cursor: default;
   transform: none;
 }
@@ -714,7 +717,7 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .log { order: 3; }
   .mine-panel { order: 4; }
   .compose { order: 5; }
-  .deal, .mine-panel, .round-tabs, .compose { flex: none; }
+  .bar, .deal, .mine-panel, .round-tabs, .compose { flex: none; }
   .deal, .mine-panel { padding: 0; }
 
   .fold { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 2.75rem; padding: .375rem .875rem; font-size: .9375rem; text-align: left; }
@@ -741,11 +744,13 @@ textarea::placeholder { color: #66758a; opacity: 1; }
   .sim[data-phase='empty'] .log { flex: none; padding: .75rem 0; }
   .sim[data-phase='empty'] .log .scene { width: 15.5rem; }
   .sim[data-phase='empty'] .compose { position: sticky; bottom: 0; margin-top: auto; }
+  :root:has([data-phase='empty']) { scroll-padding-bottom: 13rem; } /* keeps a focused field clear of it */
   /* After it, the dialogue gets the room. The opponent unfolds with the context. */
   .sim:not([data-phase='empty']) .bar-settings,
   .sim:not([data-phase='empty']) .context:not(.is-open) + .opponent,
   .sim[data-phase='stopped']:not(:has(.is-open)) .sent-hint { display: none; }
-  .sim:not([data-phase='empty']) .fold-body { max-height: 38dvh; overflow-y: auto; }
+  .sim:not([data-phase='empty']) .fold-body { position: relative; max-height: 38dvh; overflow-y: auto; }
+  .sim:not([data-phase='empty']) .context .fold-body { max-height: 26dvh; }
 
   .compose { padding: .625rem .875rem calc(.625rem + env(safe-area-inset-bottom)); }
   .sent-hint { font-size: .8125rem; line-height: 1.4; }

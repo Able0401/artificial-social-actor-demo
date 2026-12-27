@@ -112,8 +112,6 @@ Open the URL Vite prints (usually http://localhost:5173). The page opens on a fi
 
 The build is static (`dist/`). `VITE_BASE_PATH` sets the URL prefix; keep the default `/` unless you serve from a sub-path. The build also writes a copy of `index.html` to `dist/404.html` so client-side routes survive a refresh on static hosts.
 
-**Vercel.** Import the repository. The included `vercel.json` sets the build command, output directory and SPA rewrite. No environment variables are needed.
-
 **GitHub Pages.** The live demo is served from the `gh-pages` branch of this repository (Settings → Pages → Deploy from a branch → `gh-pages`, folder `/`). To publish a fork the same way:
 
 ```bash

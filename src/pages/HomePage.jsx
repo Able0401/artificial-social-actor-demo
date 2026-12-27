@@ -114,8 +114,8 @@ export default function HomePage() {
           </dl>
           <p className="home-note">
             {t(
-              'The opponent runs on the same model. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning or Desperate.',
-              '상대도 같은 모델이 맡습니다. 협상 상황과 대화만 읽고, 이 네 가지 지시는 읽지 못합니다. 상대의 성향은 Cunning과 Desperate 중에서 내가 고릅니다.'
+              'The opponent runs on the same model as your agent. It reads the dealmaking context and the dialogue, but never these four instructions. You choose its style: Cunning or Desperate.',
+              '상대 역할도 같은 모델이 맡습니다. 협상 상황과 대화만 읽고 이 네 가지 지시는 읽지 못합니다. 성향은 Cunning과 Desperate 중에서 내가 고릅니다.'
             )}
           </p>
         </section>

@@ -130,8 +130,9 @@ export const AppProvider = ({ children }) => {
     }
   }
 
+  // Reads what is saved, not this tab's copy: another tab may have changed it since.
   const getProject = (projectId) => {
-    const project = projects.find((project) => project.id === projectId)
+    const project = readProjectsSync(currentUser).find((project) => project.id === projectId)
     console.log('📂 프로젝트 조회:', { projectId, found: !!project })
     return project
   }

@@ -23,6 +23,16 @@ const pause = (ms, signal) => new Promise((resolve) => {
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
 })
 
+// What stopped a run and what to do about it. `button` is what the main button says.
+const PROBLEMS = {
+  offline: (button) => ({ en: `Could not reach the model. Check your internet connection, then press “${button}”.`, ko: `모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.` }),
+  limit: () => ({ en: 'The demo has reached its daily limit. Please try again tomorrow.', ko: '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해 주세요.' }),
+  long: (button) => ({ en: `The settings and dialogue are too long to send. Shorten the settings, then press “${button}”.`, ko: `설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 ‘${button}’를 눌러 주세요.` }),
+  silent: (button) => ({ en: `The model did not respond. Press “${button}”.`, ko: `모델이 응답하지 않았습니다. ‘${button}’를 눌러 주세요.` }),
+  unreadable: (button) => ({ en: `The model's answer could not be read. Press “${button}”.`, ko: `모델의 답을 읽지 못했습니다. ‘${button}’를 눌러 주세요.` }),
+  slow: (button) => ({ en: `The model took too long to answer. Press “${button}”.`, ko: `모델의 답이 너무 오래 걸립니다. ‘${button}’를 눌러 주세요.` })
+}
+
 // A text setting that grows with what is written in it. App.css sizes the box from data-text.
 const GrowingText = ({ value, placeholder, ...box }) => (
   <div className="growing" data-text={value || placeholder}>
@@ -75,11 +85,19 @@ const SimulationPage = () => {
   const runButtonRef = useRef(null)
   const whyOpenRef = useRef(true)
   const tabsRef = useRef(null)
-  const [notice, setNotice] = useState('') // what went wrong and what to do, shown above the button
+  const settingsRef = useRef(null)
+  const [notice, setNotice] = useState('') // a key of PROBLEMS, or nothing
   const [showsEmpty, setShowsEmpty] = useState(false) // Start was pressed with empty settings
   // Phones fold the two setting panels. Wider screens always show them (App.css).
   const [contextOpen, setContextOpen] = useState(false)
   const [mineOpen, setMineOpen] = useState(true)
+
+  // With a dialogue on the page only one panel is open at a time, so the dialogue stays in sight.
+  const showPanel = (name, open = true) => {
+    const hasDialogue = getCurrentRoundConversations().length > 0
+    if (name === 'context' || hasDialogue) setContextOpen(name === 'context' && open)
+    if (name === 'mine' || hasDialogue) setMineOpen(name === 'mine' && open)
+  }
 
   // Ends the live run for good: its request and its pause are aborted, and it cannot touch the page again.
   const stopRun = useCallback(() => {
@@ -111,6 +129,8 @@ const SimulationPage = () => {
     console.log('✅ 프로젝트 로드 성공', loadedProject)
     
     setProject(loadedProject)
+    setNotice('')
+    setShowsEmpty(false)
     setSituation(loadedProject.situation || '')
     
     // 내 정보 로드
@@ -124,12 +144,14 @@ const SimulationPage = () => {
     
     // 라운드 데이터 로드
     const loadedRounds = loadedProject.rounds || []
-    if (loadedRounds.length === 0) {
+    const last = loadedRounds.at(-1)
+    if (!last) {
       // 첫 번째 라운드 생성
-      setRounds([{ id: 1, conversations: [], completed: false }])
+      setRounds([{ id: 1, conversations: [] }])
       setCurrentRound(1)
     } else {
-      setRounds(loadedRounds)
+      // A finished round has an empty one after it. The first version could save a dialogue without one.
+      setRounds(isFinished(last.conversations || []) ? [...loadedRounds, { id: last.id + 1, conversations: [] }] : loadedRounds)
       setCurrentRound(loadedProject.currentRound || 1)
     }
     
@@ -158,7 +180,8 @@ const SimulationPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType])
 
-  // Header buttons: refill the example in the current UI language, or empty every field.
+  // Header buttons: refill the example in the current UI language, or empty every field. The pressed
+  // button then has nothing left to do and disappears, so the one beside it takes the focus.
   const fillFields = (f) => {
     setSituation(f.situation)
     setMyPosition(f.myPosition)
@@ -167,8 +190,12 @@ const SimulationPage = () => {
     setMyInferenceStrategy(f.myInferenceStrategy)
     setOpponentType(f.opponentType)
   }
-  const loadExample = () => fillFields(exampleFields(lang))
-  const clearFields = () => fillFields({
+  const pressSettingsButton = (f) => {
+    fillFields(f)
+    setTimeout(() => settingsRef.current?.querySelector('button')?.focus(), 0)
+  }
+  const loadExample = () => pressSettingsButton(exampleFields(lang))
+  const clearFields = () => pressSettingsButton({
     situation: '', myPosition: '', myInterest: '', myDisclosureStrategy: '', myInferenceStrategy: '', opponentType: ''
   })
 
@@ -195,15 +222,11 @@ const SimulationPage = () => {
     if (isRunning) followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40
   }
 
-  // Shows and saves the current round's dialogue. Completing a round also opens the next one.
-  const storeConversations = (conversations, completed) => {
-    const updatedRounds = rounds.map(round =>
-      round.id === currentRound
-        ? { ...round, conversations, completed: completed || round.completed }
-        : round
-    )
-    if (completed && !updatedRounds.some(r => r.id === currentRound + 1)) {
-      updatedRounds.push({ id: currentRound + 1, conversations: [], completed: false })
+  // Shows and saves the current round's dialogue. A round that has ended leaves an empty one after it.
+  const storeConversations = (conversations, ended) => {
+    const updatedRounds = rounds.map(round => round.id === currentRound ? { ...round, conversations } : round)
+    if (ended && !updatedRounds.some(r => r.id === currentRound + 1)) {
+      updatedRounds.push({ id: currentRound + 1, conversations: [] })
     }
     setRounds(updatedRounds)
     setTurnCount({
@@ -331,8 +354,7 @@ Append it only after the actual message, never in reasoning.`
     const timer = setTimeout(abortRequest, TURN_TIMEOUT)
 
     // What the visitor is told if the step under way fails. The raw error goes to the console only.
-    const button = runLabel(conversationHistory.length)
-    let problem = t(`Could not reach the model. Check your internet connection, then press “${button}”.`, `모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 ‘${button}’를 눌러 주세요.`)
+    let problem = 'offline'
 
     try {
       console.log('📞 Grok API 호출 시작 -', currentRole)
@@ -345,16 +367,12 @@ Append it only after the actual message, never in reasoning.`
         signal: request.signal
       })
       if (!response.ok) {
-        problem = response.status === 429
-          ? t('The demo has reached its daily limit. Please try again tomorrow.', '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해주세요.')
-          : response.status === 400
-          ? t(`The settings and dialogue are too long to send. Shorten the settings, then press “${button}”.`, `설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 ‘${button}’를 눌러 주세요.`)
-          : t(`The model did not respond. Press “${button}”.`, `모델이 응답하지 않았습니다. ‘${button}’를 눌러 주세요.`)
+        problem = { 429: 'limit', 400: 'long' }[response.status] || 'silent'
         throw new Error(`HTTP ${response.status}`)
       }
 
       console.log('✅ API 응답 수신')
-      problem = t(`The model's answer could not be read. Press “${button}”.`, `모델의 답을 읽지 못했습니다. ‘${button}’를 눌러 주세요.`)
+      problem = 'unreadable'
       const { content: responseText } = await response.json()
       console.log('📄 응답 내용 길이:', responseText?.length || 0)
 
@@ -373,9 +391,7 @@ Append it only after the actual message, never in reasoning.`
       }
 
     } catch (error) {
-      if (request.signal.aborted && !signal.aborted) {
-        problem = t(`The model took too long to answer. Press “${button}”.`, `모델의 답이 너무 오래 걸립니다. ‘${button}’를 눌러 주세요.`)
-      }
+      if (request.signal.aborted && !signal.aborted) problem = 'slow'
       throw new Error(problem, { cause: error })
     } finally {
       clearTimeout(timer)
@@ -427,7 +443,7 @@ Append it only after the actual message, never in reasoning.`
     } catch (error) {
       if (signal.aborted) return
       console.error('❌ 인터랙티브 대화 오류:', error, error.cause)
-      setNotice(error.message)
+      setNotice(PROBLEMS[error.message] ? error.message : 'silent')
     } finally {
       // A stopped run was already cleaned up, and a newer one may be live.
       if (runRef.current === run) stopRun()
@@ -475,8 +491,7 @@ Append it only after the actual message, never in reasoning.`
       const first = emptyFields[0].id
       setNotice('')
       setShowsEmpty(true)
-      if (first === 'context' || first === 'cunning') setContextOpen(true) // on phones the opponent is in there too
-      else setMineOpen(true)
+      showPanel(first === 'context' || first === 'cunning' ? 'context' : 'mine') // the opponent unfolds with the context
       setTimeout(() => document.getElementById(first)?.focus(), 0) // after a folded panel has opened
       return
     }
@@ -501,7 +516,7 @@ Append it only after the actual message, never in reasoning.`
       // 현재 라운드만 초기화
       const updatedRounds = rounds.map(round => 
         round.id === currentRound 
-          ? { ...round, conversations: [], completed: false }
+          ? { ...round, conversations: [] }
           : round
       )
       
@@ -580,7 +595,7 @@ Append it only after the actual message, never in reasoning.`
   const isBlank = Object.values(settings).every((value) => !value)
 
   const isMissing = (id) => showsEmpty && emptyFields.some((f) => f.id === id)
-  const problem = notice || (showsEmpty && emptyFields.length > 0 &&
+  const problem = notice ? tr(lang, PROBLEMS[notice](runLabel(count))) : (showsEmpty && emptyFields.length > 0 &&
     `${t('Please fill in', '비어 있는 칸을 채워 주세요')}: ${emptyFields.map((f) => f.name).join(', ')}`)
 
   // What every text setting shares.
@@ -591,7 +606,7 @@ Append it only after the actual message, never in reasoning.`
       <header className="bar">
         <Link className="bar-back" to="/" aria-label={t('Back', '돌아가기')}><ChevronLeft size={22} aria-hidden="true" /></Link>
         <h1>{t('Negotiation demo', '협상 데모')}</h1>
-        <div className="bar-settings">
+        <div className="bar-settings" ref={settingsRef}>
           {isExample
             ? <span>{EXAMPLE[lang].name}</span>
             : (
@@ -612,7 +627,7 @@ Append it only after the actual message, never in reasoning.`
         <div className="sides">
           <div className="deal">
             <section className={`context ${contextOpen ? 'is-open' : ''}`}>
-              <button type="button" className="fold" aria-expanded={contextOpen} aria-controls="context-body" onClick={() => setContextOpen(!contextOpen)}>
+              <button type="button" className="fold" aria-expanded={contextOpen} aria-controls="context-body" onClick={() => showPanel('context', !contextOpen)}>
                 <b>{t('Dealmaking Context', '협상 상황')}</b>
                 <span>{t('Both agents read this', '두 에이전트가 모두 읽습니다')}</span>
                 <ChevronDown size={20} aria-hidden="true" />
@@ -643,7 +658,7 @@ Append it only after the actual message, never in reasoning.`
           </div>
 
           <section className={`mine-panel ${mineOpen ? 'is-open' : ''}`}>
-            <button type="button" className="fold" aria-expanded={mineOpen} aria-controls="mine-body" onClick={() => setMineOpen(!mineOpen)}>
+            <button type="button" className="fold" aria-expanded={mineOpen} aria-controls="mine-body" onClick={() => showPanel('mine', !mineOpen)}>
               <Face who="mine" size={28} />
               <b>{t('My instructions', '내가 준 지시')}</b>
               <span>{t('Only my agent reads this', '내 에이전트만 읽습니다')}</span>
