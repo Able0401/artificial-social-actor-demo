@@ -1,20 +1,30 @@
-import { useState, useEffect, useRef } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../contexts/AppContext'
 import { Target, Lightbulb, MessageSquare, Search, BookOpen } from 'lucide-react'
-import { TURN_ENDPOINT } from '../lib/settings'
-import { exampleFields } from '../lib/example'
+import { TURN_ENDPOINT, TURN_TIMEOUT, MAX_FIELD } from '../lib/settings'
+import { exampleFields, localizeExample } from '../lib/example'
 import { LangToggle, useLang, tr } from '../lib/i18n'
 
 // The model appends this marker to its last message when the talk is over.
 // Both markers are accepted whichever language is selected.
 const END_MARKER = { en: '[END]', ko: '대화끝' }
 const END_RE = /(대화끝|\[END\])$/
+const withoutEndMarker = (message) => message.trim().replace(END_RE, '').trimEnd()
+
+const MAX_TURNS = 20 // 10 per agent
+const isFinished = (conversations) =>
+  conversations.length >= MAX_TURNS || END_RE.test((conversations.at(-1)?.message || '').trim())
+
+// Waits, but returns at once when the run is stopped.
+const pause = (ms, signal) => new Promise((resolve) => {
+  const timer = setTimeout(resolve, ms)
+  signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+})
 
 const SimulationPage = () => {
   const { projectId } = useParams()
-  const navigate = useNavigate()
-  const { getProject, updateProject, currentUser } = useApp()
+  const { getProject, updateProject } = useApp()
   const { lang } = useLang()
   const t = (en, ko) => tr(lang, { en, ko })
   const [project, setProject] = useState(null)
@@ -32,31 +42,34 @@ const SimulationPage = () => {
   const [rounds, setRounds] = useState([])
   const [currentRound, setCurrentRound] = useState(1)
   const [isRunning, setIsRunning] = useState(false)
-  const [isCancelled, setIsCancelled] = useState(false)
   const conversationEndRef = useRef(null)
   const [isLoading, setIsLoading] = useState(false)
   const [currentTurnInfo, setCurrentTurnInfo] = useState({ turn: 0, role: '', total: 20 })
   const [turnCount, setTurnCount] = useState({ myASA: 0, counterpart: 0 })
-  const abortControllerRef = useRef(null)
-  const cancelledRef = useRef(false)
-  const MAX_TURNS = 10
+  const runRef = useRef(null) // the live run: { controller, conversations }. Never more than one.
+  const followRef = useRef(false) // keep the newest message in view during a run
+  const runButtonRef = useRef(null)
 
+  // Ends the live run for good: its request and its pause are aborted, and it cannot touch the page again.
+  const stopRun = useCallback(() => {
+    runRef.current?.controller.abort()
+    runRef.current = null
+    setIsRunning(false)
+    setIsLoading(false)
+  }, [])
+
+  // Leaving the page (or opening another project) stops the run. This stays out of the loading
+  // effect below, which runs again after every save.
+  useEffect(() => stopRun, [projectId, stopRun])
 
   useEffect(() => {
-    console.log('🔄 SimulationPage useEffect 시작', { projectId, currentUser })
-    
-    if (!currentUser) {
-      console.log('❌ 사용자 없음 - 로그인 페이지로 이동')
-      navigate('/', { replace: true })
-      return
-    }
-    
+    console.log('🔄 SimulationPage useEffect 시작', { projectId })
+
     const loadedProject = getProject(projectId)
     console.log('📂 프로젝트 로드 시도', { projectId, loadedProject })
     
     if (!loadedProject) {
-      console.log('❌ 프로젝트 없음 - 프로젝트 페이지로 이동')
-      navigate('/', { replace: true })
+      setProject(null) // the page then says that this link does not work in this browser
       return
     }
     
@@ -93,7 +106,7 @@ const SimulationPage = () => {
     console.log('📊 대화 카운트 계산', { myASACount, counterpartCount, totalConversations: conversations.length })
     
     setTurnCount({ myASA: myASACount, counterpart: counterpartCount })
-  }, [projectId, currentUser, navigate, getProject])
+  }, [projectId, getProject])
 
 
   // 현재 라운드의 대화 가져오기
@@ -132,7 +145,58 @@ const SimulationPage = () => {
     situation: '', myPosition: '', myInterest: '', myDisclosureStrategy: '', myInferenceStrategy: '', opponentType: ''
   })
 
-  const generateSingleTurn = async (currentRole, conversationHistory) => {
+  // Example text follows the UI language. The settings are locked during a run, so this waits for it to end.
+  useEffect(() => {
+    if (!project || isRunning) return
+    const fields = { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType }
+    const localized = localizeExample(fields, lang)
+    if (Object.keys(fields).some((key) => fields[key] !== localized[key])) fillFields(localized)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, project, isRunning, situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy])
+
+  // Scrolls only the dialogue box, and only while the visitor stays at its end. The jump is instant,
+  // so there is no motion to reduce.
+  useLayoutEffect(() => {
+    const log = conversationEndRef.current?.parentElement
+    if (!log || !followRef.current) return
+    log.scrollTop = log.scrollHeight
+    if (!isRunning) followRef.current = false
+  }, [rounds, isRunning, isLoading])
+
+  const handleLogScroll = (e) => {
+    const log = e.currentTarget
+    if (isRunning) followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40
+  }
+
+  // Shows and saves the current round's dialogue. Completing a round also opens the next one.
+  const storeConversations = (conversations, completed) => {
+    const updatedRounds = rounds.map(round =>
+      round.id === currentRound
+        ? { ...round, conversations, completed: completed || round.completed }
+        : round
+    )
+    if (completed && !updatedRounds.some(r => r.id === currentRound + 1)) {
+      updatedRounds.push({ id: currentRound + 1, conversations: [], completed: false })
+    }
+    setRounds(updatedRounds)
+    setTurnCount({
+      myASA: conversations.filter(conv => conv.role === 'myASA').length,
+      counterpart: conversations.filter(conv => conv.role === 'counterpart').length
+    })
+    updateProject(projectId, {
+      situation,
+      myPosition,
+      myInterest,
+      myDisclosureStrategy,
+      myInferenceStrategy,
+      opponentType,
+      rounds: updatedRounds,
+      currentRound,
+      conversations
+    })
+  }
+
+  const generateSingleTurn = async (currentRole, conversationHistory, signal) => {
     console.log('🚀 단일 턴 생성 시작:', currentRole)
     console.log('📝 현재 대화 히스토리:', conversationHistory.length, '개 메시지')
     
@@ -230,16 +294,16 @@ If you judge that the conversation has naturally come to an end, append exactly 
 Append it only after the actual message, never in reasoning.`
     }
 
+    // The request ends with the run, or when the server has had its full time limit.
+    const request = new AbortController()
+    const abortRequest = () => request.abort()
+    signal.addEventListener('abort', abortRequest)
+    const timer = setTimeout(abortRequest, TURN_TIMEOUT)
+
+    // What the visitor is told if the step under way fails. The raw error goes to the console only.
+    let problem = t('Could not reach the model. Check your internet connection, then press Run to continue.', '모델에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 Run을 눌러 이어 가세요.')
+
     try {
-      // 기존 요청 중단을 위한 AbortController 준비
-      if (abortControllerRef.current) {
-        try { abortControllerRef.current.abort() } catch { /* ignore */ }
-      }
-      if (cancelledRef.current) {
-        throw new Error(t('Request cancelled.', '요청이 취소되었습니다.'))
-      }
-      abortControllerRef.current = new AbortController()
-      const signal = abortControllerRef.current.signal
       console.log('📞 Grok API 호출 시작 -', currentRole)
 
       // The demo's proxy adds the xAI key, the study model (grok-4-0709) and the response schema.
@@ -247,200 +311,113 @@ Append it only after the actual message, never in reasoning.`
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ system: systemPrompt, user: userPrompt, lang }),
-        signal
+        signal: request.signal
       })
-      if (response.status === 429) {
-        throw new Error(t('The demo has reached its daily limit. Please try again tomorrow.', '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해주세요.'))
-      }
       if (!response.ok) {
-        throw new Error(t('The model did not respond. Please try again.', '모델이 응답하지 않았습니다. 다시 시도해주세요.'))
+        problem = response.status === 429
+          ? t('The demo has reached its daily limit. Please try again tomorrow.', '오늘 데모 사용량이 다 찼습니다. 내일 다시 시도해주세요.')
+          : response.status === 400
+          ? t('The settings and dialogue are too long to send. Shorten the settings, then press Run to continue.', '설정과 대화가 너무 길어 보내지 못했습니다. 설정을 줄인 뒤 Run을 눌러 이어 가세요.')
+          : t('The model did not respond. Press Run to continue.', '모델이 응답하지 않았습니다. Run을 눌러 이어 가세요.')
+        throw new Error(`HTTP ${response.status}`)
       }
 
       console.log('✅ API 응답 수신')
+      problem = t("The model's answer could not be read. Press Run to continue.", '모델의 답을 읽지 못했습니다. Run을 눌러 이어 가세요.')
       const { content: responseText } = await response.json()
       console.log('📄 응답 내용 길이:', responseText?.length || 0)
 
       const parsedResponse = JSON.parse(responseText)
+      if (typeof parsedResponse?.message !== 'string' || !parsedResponse.message.trim()) {
+        throw new Error('The answer has no message')
+      }
       console.log('✅ JSON 파싱 성공')
 
       return {
         role: currentRole,
         message: parsedResponse.message,
-        reasoning: parsedResponse.reasoning,
+        reasoning: typeof parsedResponse.reasoning === 'string' ? parsedResponse.reasoning : '',
         id: Date.now(),
         timestamp: new Date().toISOString()
       }
 
     } catch (error) {
-      if (error.message?.includes('요청이 취소되었습니다.') || error.message?.includes('Request cancelled.') || error.name === 'AbortError') {
-        console.warn('⏹️ generateSingleTurn 중단됨')
-        throw error
+      if (request.signal.aborted && !signal.aborted) {
+        problem = t('The model took too long to answer. Press Run to continue.', '모델의 답이 너무 오래 걸립니다. Run을 눌러 이어 가세요.')
       }
-      console.error('❌ 단일 턴 생성 오류:', error)
-      throw new Error(`${t('Failed to generate a turn', '단일 턴 생성 실패')}: ${error.message}`)
+      throw new Error(problem, { cause: error })
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abortRequest)
     }
   }
 
   const runInteractiveConversation = async () => {
     console.log('🎭 인터랙티브 대화 시작')
+    const run = { controller: new AbortController(), conversations: getCurrentRoundConversations() }
+    const { signal } = run.controller
+    runRef.current = run
+    followRef.current = true
     setIsRunning(true)
-    setIsCancelled(false)
-    setIsLoading(false)
-    cancelledRef.current = false
-    
+
     try {
-      let currentConversations = getCurrentRoundConversations()
-      const maxTurns = 20 // 총 20턴 (각자 10번씩)
-      let currentTurn = 0
-      let currentRole = 'myASA' // 내 에이전트가 먼저 시작
-      
-      console.log('📊 대화 진행 설정:', { maxTurns, startingRole: currentRole })
-      
-      while (currentTurn < maxTurns && !isCancelled && !cancelledRef.current) {
-        console.log(`\n🔄 턴 ${currentTurn + 1}/${maxTurns} - ${currentRole} 차례`)
-        
+      while (!isFinished(run.conversations)) {
+        // 마지막 발언 다음 차례부터 이어 간다. 빈 라운드는 내 에이전트가 먼저 시작한다.
+        const currentRole = run.conversations.at(-1)?.role === 'myASA' ? 'counterpart' : 'myASA'
+
         // 턴 정보 업데이트 (로딩 메시지용)
         setCurrentTurnInfo({
-          turn: currentTurn + 1,
+          turn: run.conversations.length + 1,
           role: currentRole === 'myASA' ? t('My agent', '내 에이전트') : t('Opponent', '상대방'),
-          total: maxTurns
+          total: MAX_TURNS
         })
-        
-        // 로딩 시작
         setIsLoading(true)
-        
-        try {
-          if (cancelledRef.current) {
-            console.log('⏹️ 취소 플래그 감지 - 루프 종료')
-            break
-          }
-          // 현재 역할의 응답 생성
-          const newMessage = await generateSingleTurn(currentRole, currentConversations)
-          
-          // 취소 확인
-          if (isCancelled) {
-            console.log('🛑 대화 생성이 취소되었습니다.')
-            break
-          }
-          
-          console.log('✅ 메시지 생성 완료:', newMessage.message.substring(0, 50) + '...')
-          
-          // 대화에 추가
-          currentConversations = [...currentConversations, newMessage]
 
-          // 대화 종료 키워드 감지
-          const messageText = (newMessage.message || '').trim()
-          const isConversationEnd = END_RE.test(messageText)
-          if (isConversationEnd) {
-            console.log('🏁 대화 종료 키워드 감지: 더 이상 호출하지 않습니다.')
-          }
-          
-          // 즉시 UI 업데이트 (실시간으로 메시지 표시)
-          const updatedRounds = rounds.map(round => 
-            round.id === currentRound 
-              ? { ...round, conversations: currentConversations }
-              : round
-          )
-          setRounds(updatedRounds)
-          
-          // 턴 카운트 업데이트
-          const myASACount = currentConversations.filter(conv => conv.role === 'myASA').length
-          const counterpartCount = currentConversations.filter(conv => conv.role === 'counterpart').length
-          setTurnCount({ myASA: myASACount, counterpart: counterpartCount })
-          
-          // 로딩 해제 (메시지 표시)
-          setIsLoading(false)
-          
-          // 메시지 확인 시간
-          await new Promise(resolve => setTimeout(resolve, 1500))
+        const newMessage = await generateSingleTurn(currentRole, run.conversations, signal)
+        if (signal.aborted) return
 
-          // 종료 조건이면 루프 중단
-          if (isConversationEnd) {
-            break
-          }
-          
-          // 다음 역할로 변경
-          currentRole = currentRole === 'myASA' ? 'counterpart' : 'myASA'
-          currentTurn++
-          
-        } catch (error) {
-          // The openai SDK throws APIUserAbortError (not AbortError) on abort,
-          // so also check the cancel flag set by the Stop button.
-          if (error.name === 'AbortError' || cancelledRef.current) {
-            console.warn('⏹️ 요청이 취소되었습니다. 루프를 종료합니다.')
-            break
-          }
-          console.error('❌ 턴 생성 오류:', error)
-          throw error
-        }
+        // 메시지마다 바로 보여 주고 저장한다.
+        run.conversations = [...run.conversations, newMessage]
+        const finished = isFinished(run.conversations)
+        storeConversations(run.conversations, finished)
+        setIsLoading(false)
+        if (finished) break
+
+        // 메시지 확인 시간
+        await pause(1500, signal)
+        if (signal.aborted) return
       }
-      
-      // 대화 완료 후 라운드 완료 처리
-      const finalUpdatedRounds = rounds.map(round => 
-        round.id === currentRound 
-          ? { ...round, conversations: currentConversations, completed: true }
-          : round
-      )
-      
-      // 다음 라운드 생성
-      const nextRoundId = currentRound + 1
-      const nextRoundExists = finalUpdatedRounds.find(r => r.id === nextRoundId)
-      if (!nextRoundExists) {
-        finalUpdatedRounds.push({ id: nextRoundId, conversations: [], completed: false })
-      }
-      
-      console.log('📱 최종 라운드 데이터 업데이트')
-      setRounds(finalUpdatedRounds)
-      
-      // 최종 프로젝트 저장 (설정값 유지)
-      console.log('💾 최종 프로젝트 저장 - 설정값 유지')
-      setTimeout(() => {
-        updateProject(projectId, {
-          situation,
-          myPosition,
-          myInterest,
-          myDisclosureStrategy,
-          myInferenceStrategy,
-          opponentType,
-          rounds: finalUpdatedRounds,
-          currentRound,
-          conversations: currentConversations
-        })
-        console.log('✅ 프로젝트 저장 완료')
-      }, 0)
-      
-      console.log('🎉 인터랙티브 대화 완료', { 
-        총대화수: currentConversations.length,
-        최종턴수: currentTurn
-      })
-      
+      console.log('🎉 인터랙티브 대화 완료', { 총대화수: run.conversations.length })
     } catch (error) {
-      console.error('❌ 인터랙티브 대화 오류:', error)
-      if (!isCancelled && !cancelledRef.current) {
-        alert(`${t('Error while generating the dialogue', '대화 생성 중 오류가 발생했습니다')}: ${error.message}`)
-      }
+      if (signal.aborted) return
+      console.error('❌ 인터랙티브 대화 오류:', error, error.cause)
+      alert(error.message)
     } finally {
-      setIsRunning(false)
-      setIsLoading(false)
-      setIsCancelled(false)
-      abortControllerRef.current = null
+      // A stopped run was already cleaned up, and a newer one may be live.
+      if (runRef.current === run) stopRun()
     }
   }
 
   const handleCancel = () => {
     console.log('🛑 대화 생성 취소 요청')
-    setIsCancelled(true)
-    cancelledRef.current = true
-    try {
-      abortControllerRef.current?.abort()
-    } catch { /* ignore */ }
-    setIsRunning(false)
-    setIsLoading(false)
-    abortControllerRef.current = null
+    const conversations = runRef.current?.conversations || []
+    stopRun()
+    if (conversations.length > 0) storeConversations(conversations, true)
+    runButtonRef.current?.focus({ preventScroll: true }) // the Stop button is about to disappear
   }
 
   const handleRun = async () => {
+    if (runRef.current) return
     console.log('▶️ 대화 생성 버튼 클릭')
+
+    if (isFinished(getCurrentRoundConversations())) {
+      const openRound = rounds.at(-1).id
+      alert(t(
+        `This round is finished. Open Round ${openRound} to run again, or press Reset to clear this one.`,
+        `이 라운드는 끝났습니다. Round ${openRound}에서 다시 실행하거나, 초기화를 눌러 대화를 비우세요.`
+      ))
+      return
+    }
 
     console.log('📋 입력 필드 검증:', {
       situation: situation?.trim().length || 0,
@@ -495,17 +472,11 @@ Append it only after the actual message, never in reasoning.`
       const resetTurnCount = { myASA: 0, counterpart: 0 }
       
       console.log('🔄 상태 초기화 중')
-      try {
-        abortControllerRef.current?.abort()
-      } catch { /* ignore */ }
-      cancelledRef.current = false
+      stopRun()
       setRounds(updatedRounds)
-      setIsRunning(false)
-      setIsLoading(false)
-      setIsCancelled(false)
       setCurrentTurnInfo({ turn: 0, role: '', total: 20 })
       setTurnCount(resetTurnCount)
-      abortControllerRef.current = null
+      runButtonRef.current?.focus({ preventScroll: true }) // the Reset button is about to disappear
       
       // 즉시 프로젝트 업데이트 (비동기로 처리하지 않음)
       console.log('💾 프로젝트 초기화 저장')
@@ -527,7 +498,13 @@ Append it only after the actual message, never in reasoning.`
   }
 
   if (!project) {
-    return <div>{t('Loading...', '로딩 중...')}</div>
+    if (getProject(projectId)) return <div>{t('Loading...', '로딩 중...')}</div>
+    return (
+      <div className="start-page">
+        <p>{t("Negotiations are saved only in the browser they were created in, so this one can't be opened here.", '협상은 만든 브라우저에만 저장되어 여기서는 열 수 없습니다.')}</p>
+        <Link className="sim-back" to="/demo">{t('Try the demo', '데모 해보기')} →</Link>
+      </div>
+    )
   }
 
   return (
@@ -554,15 +531,17 @@ Append it only after the actual message, never in reasoning.`
             {lang === 'ko' ? <label htmlFor="context">협상 상황 <span className="label-en">Dealmaking Context</span></label> : <label htmlFor="context">Dealmaking Context</label>}
             <textarea
               id="context"
-              aria-describedby="context-hint"
+              aria-describedby="context-hint sent-hint"
               className="config-textarea"
               value={situation}
               onChange={(e) => setSituation(e.target.value)}
               onBlur={saveProjectState}
+              maxLength={MAX_FIELD}
               placeholder={t('What is being negotiated, who is on which side, and the facts both sides know.', '무엇을 두고 협상하는지, 누가 어느 쪽인지, 양쪽이 아는 사실을 적습니다.')}
               disabled={isRunning}
             />
             <p id="context-hint" className="field-hint">{t('Both agents read this. Say which side your agent is on.', '두 에이전트가 모두 읽습니다. 내 에이전트가 어느 쪽인지 적어주세요.')}</p>
+            <p id="sent-hint" className="field-hint">{t('What you type is sent to xAI to generate the dialogue. Do not enter personal information.', '입력한 글은 대화를 만들기 위해 xAI로 전송됩니다. 개인정보는 쓰지 마세요.')}</p>
           </div>
 
         </div>
@@ -621,6 +600,7 @@ Append it only after the actual message, never in reasoning.`
               role="log"
               aria-label={t('Dialogue', '대화')}
               tabIndex={getCurrentRoundConversations().length ? 0 : -1}
+              onScroll={handleLogScroll}
             >
               {(() => {
                 const currentConversations = getCurrentRoundConversations()
@@ -635,7 +615,7 @@ Append it only after the actual message, never in reasoning.`
                   currentConversations.map((conv) => (
                     <div key={conv.id} className={`message ${conv.role === 'myASA' ? 'my-message' : 'counterpart-message'}`}>
                     <div className="message-content">
-                      {conv.message}
+                      {withoutEndMarker(conv.message)}
                     </div>
                     {conv.reasoning && conv.role === 'myASA' && (
                       <div className="message-reasoning">
@@ -664,10 +644,12 @@ Append it only after the actual message, never in reasoning.`
             )}
 
             <div className="control-buttons">
+              {/* aria-disabled, not disabled: a disabled button drops keyboard focus */}
               <button
+                ref={runButtonRef}
                 className="run-button"
                 onClick={handleRun}
-                disabled={isRunning || isLoading}
+                aria-disabled={isRunning || isLoading}
               >
                 {isLoading ? t('Generating...', '대화 생성 중...') : t('Run', '대화 생성 / Run')}
               </button>
@@ -796,6 +778,7 @@ Append it only after the actual message, never in reasoning.`
                 value={myPosition}
                 onChange={(e) => setMyPosition(e.target.value)}
                 onBlur={saveProjectState}
+                maxLength={MAX_FIELD}
                 disabled={isRunning}
               />
             </div>
@@ -808,6 +791,7 @@ Append it only after the actual message, never in reasoning.`
                 value={myInterest}
                 onChange={(e) => setMyInterest(e.target.value)}
                 onBlur={saveProjectState}
+                maxLength={MAX_FIELD}
                 disabled={isRunning}
               />
             </div>
@@ -820,6 +804,7 @@ Append it only after the actual message, never in reasoning.`
                 value={myDisclosureStrategy}
                 onChange={(e) => setMyDisclosureStrategy(e.target.value)}
                 onBlur={saveProjectState}
+                maxLength={MAX_FIELD}
                 disabled={isRunning}
               />
             </div>
@@ -832,6 +817,7 @@ Append it only after the actual message, never in reasoning.`
                 value={myInferenceStrategy}
                 onChange={(e) => setMyInferenceStrategy(e.target.value)}
                 onBlur={saveProjectState}
+                maxLength={MAX_FIELD}
                 disabled={isRunning}
               />
             </div>

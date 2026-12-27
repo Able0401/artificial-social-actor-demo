@@ -32,3 +32,13 @@ export const exampleFields = (lang) => {
   const { name: _name, ...fields } = EXAMPLE[lang] || EXAMPLE.en
   return fields
 }
+
+// Puts untouched example text into the given language. A field the visitor has edited no longer
+// matches either example, so it is returned as it is.
+export const localizeExample = (fields, lang) => {
+  const example = exampleFields(lang)
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [
+    key,
+    Object.values(EXAMPLE).some((e) => e[key] === value) ? example[key] : value
+  ]))
+}

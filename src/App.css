@@ -47,7 +47,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   cursor: not-allowed;
 }
 
@@ -133,7 +134,7 @@ button:disabled {
 
 .login-button:disabled,
 .create-button:disabled,
-.run-button:disabled,
+.run-button[aria-disabled='true'],
 .cancel-button:disabled,
 .reset-button:disabled {
   background: var(--line);
@@ -728,6 +729,7 @@ button:disabled {
 
 .message-content {
   line-height: 1.55;
+  white-space: pre-line;
 }
 
 .message-reasoning {
@@ -743,11 +745,10 @@ button:disabled {
 }
 
 .thinking-emoji {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.75;
 }
 
 .api-key-prompt {
@@ -855,13 +856,13 @@ button:disabled {
 @media (hover: hover) and (pointer: fine) {
   .sim-back:hover, .sim-link:hover:not(:disabled), .strategy-descriptions summary:hover { text-decoration: underline; }
   .opponent-type-btn:hover:not(:disabled), .round-tab:hover:not(:disabled) { background: var(--subtle); }
-  .run-button:hover:not(:disabled) { background: var(--accent-hover); }
+  .run-button:hover:not([aria-disabled='true']) { background: var(--accent-hover); }
 }
 button, a, summary { touch-action: manipulation; }
 button, summary { user-select: none; -webkit-user-select: none; }
 .simulation-page button { min-height: 44px; }
 .run-button { min-width: 8rem; }
-button:active:not(:disabled), .home-btn:active { opacity: .8; }
+button:active:not(:disabled, [aria-disabled='true']), .home-btn:active { opacity: .8; }
 /* Language switch (fixed, bottom right on every page) ------------------ */
 .lang-toggle {
   position: fixed;
