@@ -57,7 +57,7 @@ The four input fields put that question into the interface. Position and interes
 | Disclosure strategy (공개 전략) | When and how much of the above the agent may reveal | "Never say that I am in a hurry." |
 | Inference strategy (추론 전략) | How the agent should read the other side's real intent | "If they haggle first, ask what their budget is." |
 
-In the study, 12 participants first wrote down negotiations they would like to hand off, then set up an ASA for three of them in this interface, ran the simulation, revised their settings and ran it again, and closed with an interview. The thesis reports the findings.
+In the study, 12 participants first wrote down negotiations they would like to hand off, then set up an ASA for three of them, ran the simulation, revised their settings and ran it again, and closed with an interview. The thesis reports the findings.
 
 ## Live demo
 
@@ -67,13 +67,13 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 
 ## How it works
 
-0. **Pick a language.** The EN / KO switch at the bottom right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
-1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Load example** refills it; **Clear fields** empties every field.
+0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
+1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Replace all settings with the example** refills it; **Clear all settings** empties every field.
 2. **Write the dealmaking context**, the scenario both agents share.
-3. **Fill in "My Agent"** with the four fields above. The Strategy Guide panel on the left explains each field with examples.
+3. **Fill in "My Agent"** with the four fields above. The Strategy Guide in that column explains each field.
 4. **Pick the opponent type.** *Cunning* plays a sly, aggressive counterpart. *Desperate* pleads and dramatises hardship. The opponent agent sees only the shared context and its persona, never your fields.
 5. **Click "Run".** The agents alternate, yours first, for up to 20 turns (10 each) or until one of them ends the conversation. Each turn is a separate model call and messages appear as they arrive. **Stop** aborts mid-run.
-6. **Read the reasoning.** A 💭 line under each of your agent's messages shows the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
+6. **Read the reasoning.** Each of your agent's messages carries the reasoning the model gave for that turn. The opponent's reasoning is generated too but hidden, as it was in the study.
 7. **Try another round.** When a run finishes, the round is marked complete and a new round tab appears with the same settings and an empty dialogue, so you can change your strategy and run again. **Reset** clears the current round.
 
 | Setting | Value (same as the study) |
@@ -162,13 +162,13 @@ Hyun Seung Moon, Ph.D. student, KAIST Industrial Design (AI Experience Lab)
 
 ## 한국어 안내
 
-ASA(Artificial Social Actor)는 협상을 AI 에이전트에게 맡기는 연구 프로토타입입니다. 문현승의 KAIST 산업디자인학과 석사논문 「대역이 필요할 때: 사용자가 조정하는 추론과 정보 공개 기반 협상 에이전트 설계 연구」(2025년 12월 심사)에서 사용자 스터디에 쓴 인터페이스를 누구나 브라우저에서 써 볼 수 있게 옮겼습니다.
+ASA(Artificial Social Actor)는 협상을 AI 에이전트에게 맡기는 연구 프로토타입입니다. 문현승의 KAIST 산업디자인학과 석사논문 「대역이 필요할 때: 사용자가 조정하는 추론과 정보 공개 기반 협상 에이전트 설계 연구」(2025년 12월 심사)에서 사용자 연구에 쓴 프로토타입의 공개판이고, 누구나 브라우저에서 써 볼 수 있습니다.
 
 협상 상황을 적고 내 에이전트의 입장, 이해관계, 공개 전략, 추론 전략을 입력한 뒤 상대 유형(Cunning / Desperate)을 고르면 두 에이전트가 실시간으로 협상합니다. 내 에이전트의 발언 아래에는 그 턴에 모델이 내놓은 판단 근거가 함께 보입니다.
 
 - 실행: `npm install` 후 `npm run dev`.
-- 언어: 오른쪽 아래 EN / KO 스위치로 화면과 모델 프롬프트 언어를 함께 바꿉니다. 기본값은 영어이고, KO는 연구 때 쓴 한국어 프롬프트 그대로입니다.
-- 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. 위쪽 가이드가 각 칸을 설명합니다.
+- 언어: 오른쪽 위 EN / KO 스위치로 화면과 모델 프롬프트 언어를 함께 바꿉니다. 기본값은 영어이고, KO는 연구 때 쓴 한국어 프롬프트 그대로입니다.
+- 시작: 가입 없이 중고 노트북 판매 예시가 채워진 화면으로 바로 열립니다. '내 에이전트' 열의 전략 안내가 각 칸을 설명합니다.
 - API 키: 필요 없습니다. 모델 호출은 데모용 xAI 키를 가진 Firebase 함수(`functions/index.js`)를 거칩니다. 방문자마다 하루 호출 수가 정해져 있고, 협상 한 번은 20회입니다.
 - 모델, 온도, JSON 출력 형식은 연구 때와 같습니다 (`grok-4-0709`, 0.7).
 - 설정과 대화는 브라우저에만 저장됩니다. 프록시는 대화를 저장하지 않습니다.
