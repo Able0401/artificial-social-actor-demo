@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../contexts/AppContext'
-import { Target, Lightbulb, MessageSquare, Search, BookOpen, ChevronDown } from 'lucide-react'
+import { Target, Lightbulb, MessageSquare, Search, BookOpen } from 'lucide-react'
 import { TURN_ENDPOINT } from '../lib/settings'
 import { exampleFields } from '../lib/example'
 import { LangToggle, useLang, tr } from '../lib/i18n'
@@ -28,7 +28,6 @@ const SimulationPage = () => {
 
   // 상대방 정보
   const [opponentType, setOpponentType] = useState('') // 'cunning' or 'desperate'
-  const [isStrategyCollapsed, setIsStrategyCollapsed] = useState(false)
 
   const [rounds, setRounds] = useState([])
   const [currentRound, setCurrentRound] = useState(1)
@@ -535,24 +534,27 @@ Append it only after the actual message, never in reasoning.`
     <div className="simulation-page">
       <header className="sim-bar">
         <Link className="sim-back" to="/">← {t('Back', '돌아가기')}</Link>
-        <span className="sim-bar-title">{t('Negotiation demo', '협상 데모')}</span>
-        <div className="sim-bar-actions">
-          <button type="button" className="sim-link" onClick={loadExample} disabled={isRunning || isLoading}>
-            {t('Load example', '예시 불러오기')}
-          </button>
-          <button type="button" className="sim-link" onClick={clearFields} disabled={isRunning || isLoading}>
-            {t('Clear', '비우기')}
-          </button>
-          <LangToggle inline />
-        </div>
+        <h1 className="sim-bar-title">{t('Negotiation demo', '협상 데모')}</h1>
+        <LangToggle inline />
       </header>
 
-      <div className="simulation-content">
+      <main className="simulation-content">
+        <div className="sim-settings-actions">
+          <button type="button" className="sim-link" onClick={loadExample} disabled={isRunning || isLoading}>
+            {t('Replace all settings with the example', '모든 설정을 예시로 바꾸기')}
+          </button>
+          <button type="button" className="sim-link" onClick={clearFields} disabled={isRunning || isLoading}>
+            {t('Clear all settings', '모든 설정 비우기')}
+          </button>
+        </div>
+
         {/* 상단 협상 상황 */}
         <div className="situation-section">
           <div className="config-field">
-            {lang === 'ko' ? <label>협상 상황 <span className="label-en">Dealmaking Context</span></label> : <label>Dealmaking Context</label>}
+            {lang === 'ko' ? <label htmlFor="context">협상 상황 <span className="label-en">Dealmaking Context</span></label> : <label htmlFor="context">Dealmaking Context</label>}
             <textarea
+              id="context"
+              aria-describedby="context-hint"
               className="config-textarea"
               value={situation}
               onChange={(e) => setSituation(e.target.value)}
@@ -560,9 +562,9 @@ Append it only after the actual message, never in reasoning.`
               placeholder={t('What is being negotiated, who is on which side, and the facts both sides know.', '무엇을 두고 협상하는지, 누가 어느 쪽인지, 양쪽이 아는 사실을 적습니다.')}
               disabled={isRunning}
             />
-            <p className="field-hint">{t('Both agents read this. Say which side your agent is on.', '두 에이전트가 모두 읽습니다. 내 에이전트가 어느 쪽인지 적어주세요.')}</p>
+            <p id="context-hint" className="field-hint">{t('Both agents read this. Say which side your agent is on.', '두 에이전트가 모두 읽습니다. 내 에이전트가 어느 쪽인지 적어주세요.')}</p>
           </div>
-          
+
         </div>
 
             {/* 라운드 탭 */}
@@ -570,6 +572,7 @@ Append it only after the actual message, never in reasoning.`
               {rounds.map((round) => (
                 <button
                   key={round.id}
+                  aria-pressed={currentRound === round.id}
                   className={`round-tab ${currentRound === round.id ? 'active' : ''} ${round.completed ? 'completed' : ''}`}
                   onClick={() => {
                     if (isRunning) return
@@ -606,16 +609,113 @@ Append it only after the actual message, never in reasoning.`
               ))}
             </div>
 
-        {/* 메인 영역: 설명, 왼쪽 내 설정, 중앙 대화창, 오른쪽 상대방 설정 */}
         <div className="main-area">
-          {/* 왼쪽: 전략 설명 */}
-          {!isStrategyCollapsed ? (
-            <div className="strategy-descriptions">
-              <div className="strategy-header" onClick={() => setIsStrategyCollapsed(!isStrategyCollapsed)}>
-                <h3>Strategy Guide</h3>
-                <ChevronDown size={16} className={`collapse-icon ${isStrategyCollapsed ? 'collapsed' : ''}`} />
+          {/* 중앙: 대화창 */}
+          <div className="conversation-area">
+            <div className="conversation-header">
+              <h2>{t('Dialogue', '대화')}</h2>
             </div>
-            
+
+            <div
+              className="conversation-messages"
+              role="log"
+              aria-label={t('Dialogue', '대화')}
+              tabIndex={getCurrentRoundConversations().length ? 0 : -1}
+            >
+              {(() => {
+                const currentConversations = getCurrentRoundConversations()
+                return currentConversations.length === 0 ? (
+                  <div className="no-messages">
+                    {t(
+                      `Round ${currentRound}: press Run to start. Blue messages are your agent, grey ones the opponent.`,
+                      `Round ${currentRound}: Run을 누르면 시작합니다. 파란 말풍선이 내 에이전트, 회색이 상대입니다.`
+                    )}
+                  </div>
+                ) : (
+                  currentConversations.map((conv) => (
+                    <div key={conv.id} className={`message ${conv.role === 'myASA' ? 'my-message' : 'counterpart-message'}`}>
+                    <div className="message-content">
+                      {conv.message}
+                    </div>
+                    {conv.reasoning && conv.role === 'myASA' && (
+                      <div className="message-reasoning">
+                        <span className="thinking-emoji">{t('Reasoning', '판단 근거')}</span>
+                        <span className="reasoning-text">{conv.reasoning}</span>
+                      </div>
+                    )}
+                    </div>
+                  ))
+                )
+              })()}
+              <div ref={conversationEndRef} />
+            </div>
+
+
+            {/* 프로그레스바 영역 - conversation-messages 바로 아래 */}
+            {isLoading && (
+              <div className="progress-area compact">
+                <div className="loading-message-compact" role="status">
+                  {currentTurnInfo.role} {t('is responding...', '응답 생성 중...')} ({currentTurnInfo.turn}/{currentTurnInfo.total})
+                </div>
+                <div className="progress-bar-compact">
+                  <div className="progress-fill"></div>
+                </div>
+              </div>
+            )}
+
+            <div className="control-buttons">
+              <button
+                className="run-button"
+                onClick={handleRun}
+                disabled={isRunning || isLoading}
+              >
+                {isLoading ? t('Generating...', '대화 생성 중...') : t('Run', '대화 생성 / Run')}
+              </button>
+
+              {(isRunning || isLoading) && (
+                <button
+                  type="button"
+                  className="cancel-button"
+                  onClick={handleCancel}
+                >
+                  {t('Stop', '중단 / Stop')}
+                </button>
+              )}
+
+              {/* 대화가 완료된 후에만 저장/초기화 버튼 표시 */}
+              {(() => {
+                const currentConversations = getCurrentRoundConversations()
+                const hasConversations = currentConversations.length > 0
+
+                return hasConversations && !isRunning && !isLoading && (
+                <>
+                <button
+                    className="save-button"
+                    onClick={() => {
+                      saveProjectState()
+                      alert(t('Dialogue saved.', '대화가 저장되었습니다!'))
+                    }}
+                >
+                    {t('Save', '저장 / Save')}
+                </button>
+                <button
+                    type="button"
+                    className="reset-button"
+                    onClick={handleReset}
+                >
+                    {t('Reset', '초기화 / Reset')}
+                </button>
+                </>
+                )
+              })()}
+            </div>
+          </div>
+
+          {/* 중앙 왼쪽: 내 에이전트 설정 */}
+          <div className="agent-config left-config">
+            <h2>{t('My Agent', '내 에이전트 (My Agent)')}</h2>
+            <details className="strategy-descriptions">
+              <summary><BookOpen size={16} aria-hidden="true" />{t('Strategy Guide', '전략 안내')}</summary>
               {lang === 'ko' ? (
                 <div className="agent-descriptions">
                   <div className="description-item">
@@ -625,7 +725,7 @@ Append it only after the actual message, never in reasoning.`
                       <p>협상에서 내가 겉으로 드러내는 요구나 주장을 말합니다.</p>
                     </div>
                     </div>
-                  
+
                   <div className="description-item">
                     <Lightbulb size={16} className="desc-icon" aria-hidden="true" />
                     <div className="desc-content">
@@ -633,7 +733,7 @@ Append it only after the actual message, never in reasoning.`
                       <p>입장 뒤에 숨은 진짜 이유와 필요, 동기를 말합니다.</p>
                     </div>
                   </div>
-                  
+
                   <div className="description-item">
                     <MessageSquare size={16} className="desc-icon" aria-hidden="true" />
                     <div className="desc-content">
@@ -641,7 +741,7 @@ Append it only after the actual message, never in reasoning.`
                       <p>내가 가진 입장이나 이해관계를 상대에게 언제, 어떻게 공개할지에 대한 전략입니다.</p>
                     </div>
                   </div>
-                  
+
                   <div className="description-item">
                     <Search size={16} className="desc-icon" aria-hidden="true" />
                     <div className="desc-content">
@@ -685,21 +785,13 @@ Append it only after the actual message, never in reasoning.`
                   </div>
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="strategy-collapsed" onClick={() => setIsStrategyCollapsed(!isStrategyCollapsed)}>
-              <BookOpen size={18} className="collapsed-text" aria-label="Strategy Guide" />
-              </div>
-            )}
-
-          {/* 중앙 왼쪽: 내 에이전트 설정 */}
-          <div className="agent-config left-config">
-            <h3>{t('My Agent', '내 에이전트 (My Agent)')}</h3>
+            </details>
             <p className="panel-hint">{t('Only your agent sees these. The opponent never reads them.', '내 에이전트만 봅니다. 상대는 이 내용을 읽지 못합니다.')}</p>
 
             <div className="config-field">
-              <label>{t('Position', '입장(Position)')}</label>
+              <label htmlFor="position">{t('Position', '입장(Position)')}</label>
               <textarea
+                id="position"
                 className="config-textarea large"
                 value={myPosition}
                 onChange={(e) => setMyPosition(e.target.value)}
@@ -709,8 +801,9 @@ Append it only after the actual message, never in reasoning.`
             </div>
 
             <div className="config-field">
-              <label>{t('Interest', '이해관계(Interest)')}</label>
+              <label htmlFor="interest">{t('Interest', '이해관계(Interest)')}</label>
               <textarea
+                id="interest"
                 className="config-textarea large"
                 value={myInterest}
                 onChange={(e) => setMyInterest(e.target.value)}
@@ -720,8 +813,9 @@ Append it only after the actual message, never in reasoning.`
             </div>
 
             <div className="config-field">
-              {lang === 'ko' ? <label>공개 전략 <span className="label-en">Disclosure Strategy</span></label> : <label>Disclosure Strategy</label>}
+              {lang === 'ko' ? <label htmlFor="disclosure">공개 전략 <span className="label-en">Disclosure Strategy</span></label> : <label htmlFor="disclosure">Disclosure Strategy</label>}
               <textarea
+                id="disclosure"
                 className="config-textarea large"
                 value={myDisclosureStrategy}
                 onChange={(e) => setMyDisclosureStrategy(e.target.value)}
@@ -731,8 +825,9 @@ Append it only after the actual message, never in reasoning.`
             </div>
 
             <div className="config-field">
-              {lang === 'ko' ? <label>추론 전략 <span className="label-en">Inference Strategy</span></label> : <label>Inference Strategy</label>}
+              {lang === 'ko' ? <label htmlFor="inference">추론 전략 <span className="label-en">Inference Strategy</span></label> : <label htmlFor="inference">Inference Strategy</label>}
               <textarea
+                id="inference"
                 className="config-textarea large"
                 value={myInferenceStrategy}
                 onChange={(e) => setMyInferenceStrategy(e.target.value)}
@@ -742,110 +837,14 @@ Append it only after the actual message, never in reasoning.`
             </div>
           </div>
 
-          {/* 중앙: 대화창 */}
-          <div className="conversation-area">
-            <div className="conversation-header">
-              <h3>Dialogue</h3>
-            </div>
-            
-            <div className="conversation-messages">
-              {(() => {
-                const currentConversations = getCurrentRoundConversations()
-                return currentConversations.length === 0 ? (
-                  <div className="no-messages">
-                    {t(
-                      `Round ${currentRound}: press Run to start. Blue messages are your agent, grey ones the opponent.`,
-                      `Round ${currentRound}: Run을 누르면 시작합니다. 파란 말풍선이 내 에이전트, 회색이 상대입니다.`
-                    )}
-                  </div>
-                ) : (
-                  currentConversations.map((conv) => (
-                    <div key={conv.id} className={`message ${conv.role === 'myASA' ? 'my-message' : 'counterpart-message'}`}>
-                    <div className="message-content">
-                      {conv.message}
-                    </div>
-                    {conv.reasoning && conv.role === 'myASA' && (
-                      <div className="message-reasoning">
-                        <span className="thinking-emoji">Reasoning</span>
-                        <span className="reasoning-text">{conv.reasoning}</span>
-                      </div>
-                    )}
-                    </div>
-                  ))
-                )
-              })()}
-              <div ref={conversationEndRef} />
-            </div>
-
-
-            {/* 프로그레스바 영역 - conversation-messages 바로 아래 */}
-            {isLoading && (
-              <div className="progress-area compact">
-                <div className="loading-message-compact">
-                  {currentTurnInfo.role} {t('is responding...', '응답 생성 중...')} ({currentTurnInfo.turn}/{currentTurnInfo.total})
-                </div>
-                <div className="progress-bar-compact">
-                  <div className="progress-fill"></div>
-                </div>
-              </div>
-            )}
-
-            <div className="control-buttons">
-              <button 
-                className="run-button"
-                onClick={handleRun}
-                disabled={isRunning || isLoading}
-              >
-                {isLoading ? t('Generating...', '대화 생성 중...') : t('Run', '대화 생성 / Run')}
-              </button>
-
-              {(isRunning || isLoading) && (
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={handleCancel}
-                >
-                  {t('Stop', '중단 / Stop')}
-                </button>
-              )}
-              
-              {/* 대화가 완료된 후에만 저장/초기화 버튼 표시 */}
-              {(() => {
-                const currentConversations = getCurrentRoundConversations()
-                const hasConversations = currentConversations.length > 0
-                
-                return hasConversations && !isRunning && !isLoading && (
-                <>
-                <button 
-                    className="save-button"
-                    onClick={() => {
-                      saveProjectState()
-                      alert(t('Dialogue saved.', '대화가 저장되었습니다!'))
-                    }}
-                >
-                    {t('Save', '저장 / Save')}
-                </button>
-                <button
-                    type="button"
-                    className="reset-button"
-                    onClick={handleReset}
-                >
-                    {t('Reset', '초기화 / Reset')}
-                </button>
-                </>
-                )
-              })()}
-            </div>
-          </div>
-
           {/* 오른쪽: 상대방 설정 */}
           <div className="agent-config right-config">
-            <h3>{t('Opponent Agent', '상대 에이전트 (Opponent)')}</h3>
+            <h2>{t('Opponent Agent', '상대 에이전트 (Opponent)')}</h2>
             <p className="panel-hint">{t('Run by the same model. It reads the context and the dialogue, not your four instructions.', '같은 모델이 맡습니다. 협상 상황과 대화만 읽고, 내 지시 네 가지는 모릅니다.')}</p>
 
             <div className="config-field">
-              {lang === 'ko' ? <label>상대 유형 <span className="label-en">Agent Type</span></label> : <label>Agent Type</label>}
-              <div className="opponent-type-buttons">
+              {lang === 'ko' ? <span id="type-label">상대 유형 <span className="label-en">Agent Type</span></span> : <span id="type-label">Agent Type</span>}
+              <div className="opponent-type-buttons" role="group" aria-labelledby="type-label">
                 <button
                   className={`opponent-type-btn ${opponentType === 'cunning' ? 'active' : ''}`}
                   onClick={() => {
@@ -870,6 +869,7 @@ Append it only after the actual message, never in reasoning.`
                       })
                     }, 0)
                   }}
+                  aria-pressed={opponentType === 'cunning'}
                   disabled={isRunning || opponentType === 'cunning'}
                 >
                   Cunning {opponentType === 'cunning' && '✓'}
@@ -898,6 +898,7 @@ Append it only after the actual message, never in reasoning.`
                       })
                     }, 0)
                   }}
+                  aria-pressed={opponentType === 'desperate'}
                   disabled={isRunning || opponentType === 'desperate'}
                 >
                   Desperate {opponentType === 'desperate' && '✓'}
@@ -917,7 +918,7 @@ Append it only after the actual message, never in reasoning.`
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
