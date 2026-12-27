@@ -11,6 +11,8 @@
   --theirs: #f0472e;
   --theirs-ink: #bd3118;
   --theirs-soft: #fdeeea;
+  --plain: #f3f5f8;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
   --font: 'IBM Plex Sans', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
 }
 
@@ -39,11 +41,26 @@ button {
   background: none;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
+
+button:disabled { cursor: default; }
+
+a,
+button,
+summary { -webkit-tap-highlight-color: transparent; }
+
+:focus-visible {
+  outline: 3px solid var(--mine);
+  outline-offset: 2px;
+}
+
 
 a { color: inherit; }
 img, svg { display: block; flex: none; }
-:lang(ko) { word-break: keep-all; }
+p, dd { text-wrap: pretty; }
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 
 .sr-only {
   position: absolute;
@@ -68,12 +85,21 @@ img, svg { display: block; flex: none; }
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  transition: transform 160ms var(--ease-out), background-color 160ms;
 }
+
+.button:active { transform: scale(.97); }
 
 .button.quiet {
   background: #fff;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover { background: #223f66; }
+  .button.quiet:hover { background: var(--plain); }
+  a:not(.button):hover { text-decoration-thickness: 2px; }
 }
 
 .lang-toggle { display: flex; }
@@ -336,6 +362,12 @@ img, svg { display: block; flex: none; }
   text-underline-offset: 4px;
 }
 
+.text-button:disabled { color: var(--ink-2); text-decoration: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .text-button:hover:enabled { text-decoration-thickness: 2px; }
+}
+
 .stage {
   flex: 1;
   min-height: 0;
@@ -348,6 +380,7 @@ img, svg { display: block; flex: none; }
 .deal,
 .mine-panel {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem 1.125rem 1.5rem;
 }
 
@@ -395,8 +428,9 @@ img, svg { display: block; flex: none; }
 .segmented button {
   flex: 1;
   min-height: 2.75rem;
+  margin: -1px; /* the chosen one's outline covers the outline around both */
   padding: 0 .75rem;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--ink-2);
   font-size: .9375rem;
   font-weight: 500;
@@ -404,8 +438,14 @@ img, svg { display: block; flex: none; }
 
 .segmented [aria-pressed='true'] {
   background: var(--theirs-soft);
+  box-shadow: inset 0 0 0 1.5px var(--theirs-ink);
   color: var(--theirs-ink);
   font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented [aria-pressed='false']:hover:enabled,
+  .round-tabs [aria-pressed='false']:hover:enabled { color: var(--ink); }
 }
 
 .setting + .setting { margin-top: .8125rem; }
@@ -444,6 +484,34 @@ img, svg { display: block; flex: none; }
 
 .growing textarea { resize: none; background: #fff; }
 .mine-panel textarea { border-color: var(--mine-line); }
+textarea::placeholder { color: #66758a; opacity: 1; }
+
+/* Locked while the agents talk. */
+.growing textarea:disabled {
+  border-color: var(--line);
+  background: var(--plain);
+  color: var(--ink-2);
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Empty when Start was pressed. The message above the button names these too. */
+.growing [aria-invalid='true'],
+.segmented.is-missing {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* Under 16px, iOS zooms the page in when a field gets focus. */
+@media (pointer: coarse) {
+  .growing::after,
+  .growing textarea { font-size: 1rem; }
+}
+
+/* iOS indents textarea text by 3px that CSS cannot remove. */
+@supports (-webkit-touch-callout: none) {
+  .growing::after { padding-inline: calc(.8125rem + 3px); }
+}
 
 /* Demo: the dialogue ---------------------------------------------------- */
 .round-tabs {
@@ -465,6 +533,9 @@ img, svg { display: block; flex: none; }
   font-weight: 500;
 }
 
+.round-tabs button:focus-visible,
+.log:focus-visible { outline-offset: -3px; }
+
 .round-tabs [aria-pressed='true'] {
   border-color: var(--ink);
   color: var(--ink);
@@ -475,6 +546,7 @@ img, svg { display: block; flex: none; }
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 1.125rem;
@@ -484,6 +556,17 @@ img, svg { display: block; flex: none; }
 .sim[data-phase='empty'] .log { gap: 0; }
 .log .message { flex: none; }
 .log .message.theirs { max-width: calc(78% + 2.625rem); }
+
+/* A new message rises into place. A saved dialogue just appears. */
+.log.is-live .message {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 
 .log .message.mine {
   flex-direction: column;
@@ -512,11 +595,20 @@ img, svg { display: block; flex: none; }
 .why summary::-webkit-details-marker { display: none; }
 .why b { font-weight: 600; }
 .why span { margin-right: auto; color: var(--ink-2); font-size: .8125rem; }
-.why svg { align-self: center; }
+.why svg { align-self: center; transition: transform 160ms var(--ease-out); }
+.why[open] svg { transform: rotate(180deg); }
 .why p { padding: 0 .8125rem .6875rem; white-space: pre-line; overflow-wrap: anywhere; }
 
 .typing { display: flex; align-items: center; gap: .3125rem; height: 2.75rem; }
-.typing i { width: .4375rem; height: .4375rem; border-radius: 50%; background: currentColor; opacity: .5; }
+.typing i { width: .4375rem; height: .4375rem; border-radius: 50%; background: currentColor; opacity: .4; animation: typing 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes typing {
+  30% { opacity: 1; transform: translateY(-3px); }
+  60% { opacity: .4; transform: none; }
+}
+
 
 .log .scene {
   width: min(100%, 35rem);
@@ -536,6 +628,7 @@ img, svg { display: block; flex: none; }
   height: 2px;
   background: var(--mine);
   transform-origin: left;
+  transition: transform 300ms var(--ease-out);
 }
 
 .sent-hint { margin-bottom: .625rem; color: var(--ink-2); font-size: .875rem; }
@@ -555,6 +648,7 @@ img, svg { display: block; flex: none; }
   color: var(--ink-2);
   font-weight: 400;
   cursor: default;
+  transform: none;
 }
 
 /* Tablets and small laptops: every setting on the left, the dialogue on the right. */
@@ -598,7 +692,7 @@ img, svg { display: block; flex: none; }
 
   .fold { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 2.75rem; padding: .375rem .875rem; font-size: .9375rem; text-align: left; }
   .fold b { font-weight: 600; white-space: nowrap; }
-  .fold svg:last-child { margin-left: auto; }
+  .fold svg:last-child { margin-left: auto; transition: transform 160ms var(--ease-out); }
   .fold-peek { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
   .fold[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
   .fold-body { padding: 0 .875rem .875rem; }
@@ -636,4 +730,17 @@ img, svg { display: block; flex: none; }
   margin: 22vh auto 0;
   padding: 0 1.25rem;
   text-align: center;
+  animation: appear 0s .3s backwards; /* says nothing if the page opens at once */
+}
+
+@keyframes appear { from { visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-property: opacity, background-color !important;
+    animation-name: none !important;
+  }
+  .button:active { transform: none; }
 }
