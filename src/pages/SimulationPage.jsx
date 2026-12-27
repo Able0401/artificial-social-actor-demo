@@ -745,8 +745,8 @@ Append it only after the actual message, never in reasoning.`
                 <>
                   <p className="tally">
                     {finished
-                      ? t(`Finished after ${messages}`, `메시지 ${count}개로 끝났습니다`)
-                      : t(`Stopped after ${messages}`, `메시지 ${count}개에서 멈췄습니다`)}
+                      ? t(`Finished after ${messages}`, `${count}번째 메시지에서 끝났습니다`)
+                      : t(`Stopped after ${messages}`, `${count}번째 메시지에서 멈췄습니다`)}
                   </p>
                   <button type="button" className="button quiet reset-button" onClick={handleReset}>{t('Reset', '초기화')}</button>
                 </>
