@@ -736,12 +736,12 @@ Append it only after the actual message, never in reasoning.`
 
         <div className="talk">
           {rounds.length > 1 && (
-            <div className="round-tabs" role="group" aria-label={t('Rounds', '라운드')} ref={tabsRef}>
+            <div className="round-tabs" role="group" aria-label={t('Dialogues', '대화 목록')} ref={tabsRef}>
               {rounds.map((round) => (
                 <button key={round.id} type="button" aria-pressed={currentRound === round.id} onClick={() => openRound(round)} disabled={isRunning}>
                   {isNewRound(round)
-                    ? <><Plus size={16} aria-hidden="true" />{t('New round', '새 라운드')}</>
-                    : t(`Round ${round.id}`, `라운드 ${round.id}`)}
+                    ? <><Plus size={16} aria-hidden="true" />{t('New dialogue', '새 대화')}</>
+                    : t(`Dialogue ${round.id}`, `대화 ${round.id}`)}
                   {isFinished(round.conversations || []) && <Check size={16} aria-label={t('finished', '끝남')} />}
                 </button>
               ))}
@@ -806,8 +806,8 @@ Append it only after the actual message, never in reasoning.`
                 {isRunning
                   ? <><Face who={currentTurnInfo.who} size={26} />{t(`Message ${currentTurnInfo.turn} (up to\u00a0${currentTurnInfo.total})`, `${currentTurnInfo.turn}번째 메시지 (최대\u00a0${currentTurnInfo.total}개)`)}</>
                   : !finished ? runLabel(count)
-                  : isNewRound(rounds.at(-1)) ? <><Plus size={18} aria-hidden="true" />{t('New round', '새 라운드')}</>
-                  : t(`Open Round ${rounds.at(-1).id}`, `라운드 ${rounds.at(-1).id} 열기`)}
+                  : isNewRound(rounds.at(-1)) ? <><Plus size={18} aria-hidden="true" />{t('New dialogue', '새 대화')}</>
+                  : t(`Open Dialogue ${rounds.at(-1).id}`, `대화 ${rounds.at(-1).id} 열기`)}
               </button>
               {isRunning && (
                 <button type="button" className="button quiet cancel-button" onClick={(e) => { if (e.detail < 2) handleCancel() }}>
