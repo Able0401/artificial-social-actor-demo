@@ -27,6 +27,7 @@ export const LangProvider = ({ children }) => {
 
   useEffect(() => {
     document.documentElement.lang = lang
+    document.title = lang === 'ko' ? '대역이 필요할 때 | 협상 데모' : 'When I Need a Stand-in | Negotiation demo'
     try { localStorage.setItem(STORAGE_KEY, lang) } catch { /* storage unavailable */ }
   }, [lang])
 
