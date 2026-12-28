@@ -50,9 +50,8 @@ export const AppProvider = ({ children }) => {
       setLoading(true)
       const userProjects = await db.getUserProjects(currentUser)
       setProjects(userProjects)
-      console.log('✅ 프로젝트 로딩 완료:', userProjects.length, '개')
     } catch (error) {
-      console.error('❌ 프로젝트 로딩 오류:', error)
+      console.error('Could not load projects:', error)
     } finally {
       setLoading(false)
     }
@@ -61,11 +60,10 @@ export const AppProvider = ({ children }) => {
   const login = async (username) => {
     const name = (username || '').trim()
     if (!name) {
-      throw new Error('닉네임을 입력해주세요.')
+      throw new Error('Enter a nickname.')
     }
     try {
       setLoading(true)
-      console.log('👤 로컬 닉네임 로그인:', name)
       db.saveUser(name)
       const userProjects = await db.getUserProjects(name)
       setCurrentUser(name)
@@ -77,22 +75,20 @@ export const AppProvider = ({ children }) => {
   }
 
   const logout = () => {
-    console.log('👤 로그아웃 (로컬 데이터는 브라우저에 남습니다)')
     db.saveUser(null)
     setCurrentUser(null)
     setProjects([])
   }
 
   const createProject = async (projectName) => {
-    if (!currentUser) throw new Error('로그인이 필요합니다.')
+    if (!currentUser) throw new Error('Sign in first.')
     try {
       setLoading(true)
       const newProject = await db.createProject(currentUser, emptyProject(projectName, currentUser))
       setProjects((prev) => [...prev, newProject])
-      console.log('✅ 프로젝트 생성 완료:', newProject)
       return newProject
     } catch (error) {
-      console.error('❌ 프로젝트 생성 오류:', error)
+      console.error('Could not create the project:', error)
       throw error
     } finally {
       setLoading(false)
@@ -102,7 +98,6 @@ export const AppProvider = ({ children }) => {
   const updateProject = async (projectId, updates) => {
     if (!currentUser) return
     try {
-      console.log('💾 프로젝트 업데이트:', { projectId, updatesKeys: Object.keys(updates) })
       await db.updateProject(currentUser, projectId, updates)
       setProjects((prev) =>
         prev.map((project) =>
@@ -110,7 +105,7 @@ export const AppProvider = ({ children }) => {
         )
       )
     } catch (error) {
-      console.error('❌ 프로젝트 업데이트 오류:', error)
+      console.error('Could not update the project:', error)
       throw error
     }
   }
@@ -121,9 +116,8 @@ export const AppProvider = ({ children }) => {
       setLoading(true)
       await db.deleteProject(currentUser, projectId)
       setProjects((prev) => prev.filter((project) => project.id !== projectId))
-      console.log('✅ 프로젝트 삭제 완료')
     } catch (error) {
-      console.error('❌ 프로젝트 삭제 오류:', error)
+      console.error('Could not delete the project:', error)
       throw error
     } finally {
       setLoading(false)
@@ -133,7 +127,6 @@ export const AppProvider = ({ children }) => {
   // Reads what is saved, not this tab's copy: another tab may have changed it since.
   const getProject = (projectId) => {
     const project = readProjectsSync(currentUser).find((project) => project.id === projectId)
-    console.log('📂 프로젝트 조회:', { projectId, found: !!project })
     return project
   }
 

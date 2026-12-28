@@ -22,6 +22,7 @@ export default function StartPage() {
       const user = db.getSavedUser() || GUEST
       await login(user)
       const projects = await db.getUserProjects(user)
+      if (cancelled) return
       let project = projects.find((p) => p.example) || projects[0]
       if (!project) {
         await db.createProject(user, { name: (EXAMPLE[lang] || EXAMPLE.en).name, example: true, ...exampleFields(lang) })

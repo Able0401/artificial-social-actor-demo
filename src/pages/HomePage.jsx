@@ -21,7 +21,7 @@ function Example() {
         <p>
           {t(
             'The laptop is a 2022 MacBook Air (M2, 8 GB, 256 GB) with 89% battery health and a small dent on one corner.',
-            '물건은 2022년형 맥북 에어(M2, 8GB, 256GB)이고 배터리 성능 89%, 모서리에 작은 찍힘이 있습니다.'
+            '2022년형 맥북 에어(M2, 8GB, 256GB)입니다. 배터리 성능은 89%이고 모서리가 살짝 찍혀 있습니다.'
           )}
         </p>
       </div>
@@ -44,7 +44,6 @@ function Example() {
             </div>
           </div>
         ))}
-        {lang === 'ko' && <p className="translated">두 에이전트가 영어로 나눈 대화를 우리말로 옮겼습니다.</p>}
       </div>
     </section>
   )

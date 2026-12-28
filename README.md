@@ -67,7 +67,7 @@ No sign-up or API key is needed. The demo allows a fixed number of model calls p
 
 ## How it works
 
-0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default; KO reproduces the Korean prompts used in the study. The choice is kept in localStorage (`asa.lang`).
+0. **Pick a language.** The EN / KO switch at the top right sets the interface language and the language of the prompts sent to the model, so both the dialogue and the reasoning come back in that language. English is the default language. Select [KO](https://able0401.github.io/artificial-social-actor-demo/?lang=ko) to open the demo with the Korean prompts used in the study. The browser remembers your choice (`asa.lang`). You can switch languages without losing your edits or changing the currency of the current example.
 1. **Start on the example.** The landing page describes the research; **Try the demo** opens a filled-in scenario (selling a used laptop). There is no sign-up. **Clear all settings** empties every field. **Use the example** fills them in again; once you have written something, that button reads **Restore the example**.
 2. **Write the dealmaking context**, the scenario both agents share.
 3. **Fill in "My agent"** with the four fields above. Empty fields show a hint about what to write.

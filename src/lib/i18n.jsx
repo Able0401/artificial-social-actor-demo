@@ -8,6 +8,8 @@ export const LANGS = ['en', 'ko']
 
 const readLang = () => {
   try {
+    const requested = new URLSearchParams(window.location.search).get('lang')
+    if (LANGS.includes(requested)) return requested
     const v = localStorage.getItem(STORAGE_KEY)
     return LANGS.includes(v) ? v : 'en'
   } catch {
@@ -24,13 +26,18 @@ export const LangProvider = ({ children }) => {
   const [lang, setLangState] = useState(readLang)
 
   useEffect(() => {
-    try { document.documentElement.lang = lang } catch { /* ignore */ }
+    document.documentElement.lang = lang
+    try { localStorage.setItem(STORAGE_KEY, lang) } catch { /* storage unavailable */ }
   }, [lang])
 
   const setLang = (next) => {
     if (!LANGS.includes(next)) return
     setLangState(next)
-    try { localStorage.setItem(STORAGE_KEY, next) } catch { /* ignore */ }
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', next)
+      window.history.replaceState(window.history.state, '', url)
+    }
   }
 
   return (
@@ -47,12 +54,12 @@ export const useLang = () => useContext(LangContext)
 export const tr = (lang, strings) => strings[lang] ?? strings.en
 
 // Two-option switch. Pages place it in their own header.
-export const LangToggle = () => {
+export const LangToggle = ({ disabled = false }) => {
   const { lang, setLang } = useLang()
   return (
-    <div className="lang-toggle" role="group" aria-label="Language">
+    <div className="lang-toggle" role="group" aria-label={lang === 'ko' ? '언어' : 'Language'}>
       {LANGS.map((each) => (
-        <button key={each} type="button" aria-pressed={lang === each} onClick={() => setLang(each)}>
+        <button key={each} type="button" disabled={disabled} aria-pressed={lang === each} onClick={() => setLang(each)}>
           {each.toUpperCase()}
         </button>
       ))}

@@ -124,6 +124,8 @@ p, dd { text-wrap: pretty; }
   font-weight: 500;
 }
 
+.lang-toggle button:disabled { cursor: default; opacity: .65; }
+
 .lang-toggle [aria-pressed='true'] {
   color: var(--ink);
   font-weight: 600;
@@ -287,7 +289,6 @@ p, dd { text-wrap: pretty; }
 .said b { display: block; margin-bottom: .25rem; color: var(--theirs-ink); font-size: .90625rem; font-weight: 600; }
 .said .mine b { color: var(--mine-ink); text-align: right; }
 .said .bubble { max-width: 30rem; padding: .75rem 1rem; font-size: 1.0625rem; }
-.translated { margin-top: .875rem; color: var(--ink-2); font-size: .875rem; }
 
 .home-section {
   padding-block: clamp(2.25rem, 4vw, 3.5rem);
@@ -784,6 +785,9 @@ textarea::placeholder { color: #66758a; opacity: 1; }
 
 /* A phone this short has no room for both, so an open panel takes the dialogue's place until it is folded. */
 @media (max-width: 47.499rem) and (max-height: 44.999rem) {
+  .sim[data-phase='stopped']:has(.is-open) .bar { padding-top: 0; }
+  .sim[data-phase='stopped']:has(.is-open) .compose { padding-block: .5rem calc(.5rem + env(safe-area-inset-bottom)); }
+  .sim[data-phase='stopped'] .context.is-open .fold-body { padding-bottom: .5rem; }
   .sim[data-phase='stopped']:has(.is-open) .log { flex: 0 0 0; padding: 0; visibility: hidden; } /* not display: none, to keep its scroll position */
   .sim[data-phase='stopped']:has(.is-open) .round-tabs { display: none; }
   .sim[data-phase='stopped'] .deal:has(.is-open),

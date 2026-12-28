@@ -28,8 +28,7 @@ export const EXAMPLE = {
   }
 }
 
-// The first messages of one real run on the English example, shown on the landing page.
-// The Korean version is a translation of that run.
+// The first three messages from a run in each language.
 export const EXAMPLE_DIALOGUE = {
   en: [
     { who: 'mine', text: "Hi, thanks for reaching out about the 2022 MacBook Air M2. It's listed at 720 USD and includes the original box and charger. Let me know if you have any questions." },
@@ -37,23 +36,61 @@ export const EXAMPLE_DIALOGUE = {
     { who: 'mine', text: 'The dent is small and the battery health is still solid for daily use. As mentioned, the original box and charger are included. Given the condition, would you be open to 680 USD?' }
   ],
   ko: [
-    { who: 'mine', text: '안녕하세요, 2022년형 맥북 에어 M2 문의 주셔서 감사합니다. 720달러에 올려 두었고 박스와 충전기도 함께 드립니다. 궁금한 점이 있으면 말씀해 주세요.' },
-    { who: 'theirs', text: '자세히 알려 주셔서 감사합니다. 그런데 찍힘과 배터리 성능 89%\u2060가 마음에 걸립니다. 비슷한 사양의 깨끗한 제품은 650달러 이하에 팔립니다. 600달러에 주실 수 있나요?' },
-    { who: 'mine', text: '찍힘은 작고 배터리도 평소 쓰기에는 아직 충분합니다. 말씀드린 대로 박스와 충전기도 함께 드립니다. 이 정도 상태면 680달러는 어떠세요?' }
+    { who: 'mine', text: '안녕하세요. 2022년형 맥북 에어 M2(8GB/256GB) 매물 보시고 연락 주셨네요. 가격은 95만 원입니다. 추가로 궁금한 점 있으신가요?' },
+    { who: 'theirs', text: '안녕하세요. 95만 원이라니 배터리 89%에 모서리 찍힘까지 고려하면 좀 과한 가격 같네요. 비슷한 매물이 85만 원대에도 있으니 82만 원 정도로 조정 가능하신가요?' },
+    { who: 'mine', text: '다른 매물이 85만 원대라면 어떤 상태인지 구체적으로 알려주시겠어요? 제 물건에는 원래 박스와 충전기를 함께 드릴 수 있습니다.' }
   ]
 }
 
-export const exampleFields = (lang) => {
-  const { name: _name, ...fields } = EXAMPLE[lang] || EXAMPLE.en
+// A language change translates the terms of an existing sale, including a saved
+// one. Only a fresh example uses the target language's default currency.
+const prices = {
+  USD: {
+    en: EXAMPLE.en,
+    ko: {
+      situation: EXAMPLE.ko.situation.replace('85만~95만 원', '650~750달러'),
+      myPosition: '720달러에 팔고 싶다. 640달러 밑으로는 팔지 않는다.'
+    }
+  },
+  KRW: {
+    ko: EXAMPLE.ko,
+    en: {
+      situation: EXAMPLE.en.situation.replace('650 to 750 USD', '850,000 to 950,000 KRW'),
+      myPosition: 'Asking 950,000 KRW. Will not go below 830,000 KRW.'
+    }
+  }
+}
+
+const matchingPrice = (key, value) => Object.values(prices).find(
+  pair => pair.en[key] === value || pair.ko[key] === value
+)
+
+const pricesFor = fields =>
+  matchingPrice('myPosition', fields.myPosition) || matchingPrice('situation', fields.situation)
+
+// Restore both price fields together, even when one was edited or cleared.
+export const exampleFields = (lang, current = {}, saved = {}) => {
+  const locale = EXAMPLE[lang] ? lang : 'en'
+  const { name: _name, ...fields } = EXAMPLE[locale]
+  const pair = pricesFor(current) || pricesFor(saved) ||
+    (saved.name === EXAMPLE.ko.name ? prices.KRW : saved.name === EXAMPLE.en.name ? prices.USD : null)
+  if (pair) {
+    fields.situation = pair[locale].situation
+    fields.myPosition = pair[locale].myPosition
+  }
   return fields
 }
 
-// Puts untouched example text into the given language. A field the visitor has edited no longer
-// matches either example, so it is returned as it is.
+// Only exact, unedited example fields can change. Never overwrite visitor text.
 export const localizeExample = (fields, lang) => {
-  const example = exampleFields(lang)
-  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [
-    key,
-    Object.values(EXAMPLE).some((e) => e[key] === value) ? example[key] : value
-  ]))
+  const result = { ...fields }
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === 'situation' || key === 'myPosition') {
+      const pair = matchingPrice(key, value)
+      if (pair) result[key] = pair[lang][key]
+    } else if (key !== 'name' && Object.values(EXAMPLE).some(e => e[key] === value)) {
+      result[key] = EXAMPLE[lang][key]
+    }
+  }
+  return result
 }

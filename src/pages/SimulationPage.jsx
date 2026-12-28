@@ -137,14 +137,12 @@ const SimulationPage = () => {
 
     const loadedProject = getProject(projectId)
     loadedRef.current = loadedProject ? projectId : null
-    console.log('📂 프로젝트 로드 시도', { projectId, loadedProject })
     
     if (!loadedProject) {
       setProject(null) // the page then says that this link does not work in this browser
       return
     }
     
-    console.log('✅ 프로젝트 로드 성공', loadedProject)
     
     setProject(loadedProject)
     setNotice('')
@@ -210,14 +208,13 @@ const SimulationPage = () => {
   // What the visitor wrote would be gone for good, so that is asked first. The pressed button then has
   // nothing left to do and disappears, so the one beside it takes the focus.
   const pressSettingsButton = (f) => {
-    const example = exampleFields(lang)
     const texts = localizeExample({ situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy }, lang)
     const hasOwnText = Object.keys(texts).some((key) => texts[key].trim() && texts[key] !== example[key])
     if (hasOwnText && !confirm(t('Clear what you wrote? This cannot be undone.', '직접 쓴 글을 지울까요? 한번 지우면 되살릴 수 없습니다.'))) return
     fillFields(f)
     setTimeout(() => settingsRef.current?.querySelector('button')?.focus(), 0)
   }
-  const loadExample = () => pressSettingsButton(exampleFields(lang))
+  const loadExample = () => pressSettingsButton(example)
   const clearFields = () => pressSettingsButton({
     situation: '', myPosition: '', myInterest: '', myDisclosureStrategy: '', myInferenceStrategy: '', opponentType: ''
   })
@@ -614,7 +611,7 @@ Append it only after the actual message, never in reasoning.`
     rounds.length > 1 && round === rounds.at(-1) && !round.conversations?.length && !(isRunning && round.id === currentRound)
 
   const settings = { situation, myPosition, myInterest, myDisclosureStrategy, myInferenceStrategy, opponentType }
-  const example = exampleFields(lang)
+  const example = exampleFields(lang, settings, count ? project : undefined)
   const isExample = Object.keys(settings).every((key) => settings[key] === example[key])
   const isBlank = Object.values(settings).every((value) => !value)
 
@@ -644,7 +641,7 @@ Append it only after the actual message, never in reasoning.`
             </button>
           )}
         </div>
-        <LangToggle />
+        <LangToggle disabled={isRunning} />
       </header>
 
       <main className="stage">
